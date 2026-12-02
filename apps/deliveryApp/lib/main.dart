@@ -1,10 +1,21 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 import 'screens/login_screen.dart';
 import 'screens/orders_screen.dart';
 import 'services/api_service.dart';
+import 'services/crash_reporter.dart';
 
 void main() {
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    CrashReporter.report(details.exception, details.stack);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    CrashReporter.report(error, stack);
+    return true;
+  };
   runApp(const DailzoPartnerApp());
 }
 
@@ -51,7 +62,7 @@ class _DailzoPartnerAppState extends State<DailzoPartnerApp> {
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Dailzo Partner',
+      title: 'Dailzu Partner',
       theme: ThemeData(useMaterial3: true, colorScheme: colorScheme),
       home: !_ready
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))

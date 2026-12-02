@@ -185,7 +185,7 @@
     <div class="terms">
         <div class="section-title">Terms &amp; Conditions</div>
         <ol>
-            <li>This is a system generated invoice for the order placed on the Dailzo app.</li>
+            <li>This is a system generated invoice for the order placed on the Dailzu app.</li>
             <li>For any issues or queries regarding this order, please contact support through the app.</li>
             <li>Prices shown are inclusive of all applicable taxes.</li>
         </ol>

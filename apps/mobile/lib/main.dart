@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -22,11 +24,20 @@ import 'screens/product_detail_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/tagged_products_screen.dart';
 import 'services/api_service.dart';
+import 'services/crash_reporter.dart';
 import 'services/freebie_pricing.dart';
 import 'widgets/freebie_unlocked_sheet.dart';
 import 'widgets/product_tile.dart';
 
 void main() {
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    CrashReporter.report(details.exception, details.stack);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    CrashReporter.report(error, stack);
+    return true;
+  };
   runApp(const DailzoApp());
 }
 

@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\AdminController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CartController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\ClientLogController;
 use App\Http\Controllers\Api\V1\CouponController;
 use App\Http\Controllers\Api\V1\DeliveryController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -62,6 +63,13 @@ Route::get('serviceable-pincodes', [SettingController::class, 'activePincodes'])
 Route::post('payments/create', [PaymentController::class, 'create']);
 Route::post('payments/webhook', [PaymentController::class, 'webhook']);
 Route::post('notifications/send', [NotificationController::class, 'send']);
+
+// Client error reports from the two Flutter apps — unauthenticated by
+// necessity (a crash can happen before login) and throttled per IP instead.
+Route::prefix('logs')->middleware('throttle:client-logs')->group(function () {
+    Route::post('mobile', [ClientLogController::class, 'mobile']);
+    Route::post('delivery', [ClientLogController::class, 'delivery']);
+});
 
 // --- Authenticated customer ----------------------------------------------
 Route::middleware('auth:sanctum')->group(function () {

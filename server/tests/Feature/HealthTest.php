@@ -12,7 +12,7 @@ class HealthTest extends TestCase
             ->assertOk()
             ->assertJson([
                 'success' => true,
-                'data' => ['status' => 'ok', 'service' => 'dailzo-backend'],
+                'data' => ['status' => 'ok', 'service' => 'dailzu-backend'],
             ]);
     }
 

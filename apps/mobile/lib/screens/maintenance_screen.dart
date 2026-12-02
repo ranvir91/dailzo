@@ -24,7 +24,7 @@ class MaintenanceScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Dailzo is undergoing scheduled maintenance. Please check back shortly.',
+                'Dailzu is undergoing scheduled maintenance. Please check back shortly.',
                 style: Theme.of(context).textTheme.bodyMedium,
                 textAlign: TextAlign.center,
               ),
