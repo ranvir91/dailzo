@@ -83,7 +83,7 @@
                     class="mx-auto flex h-9 w-9 items-center justify-center rounded-lg transition hover:bg-gray-50 dark:hover:bg-white/5"
                 >
                     <img
-                        src="{{ asset('images/Dailzo_icon.png') }}"
+                        src="{{ asset('images/Dailzu_icon.png') }}"
                         alt="{{ __('filament-panels::layout.logo.alt', ['name' => filament()->getBrandName()]) }}"
                         class="h-6 w-6 object-contain"
                     />

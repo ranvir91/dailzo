@@ -35,7 +35,7 @@ class UserProfile {
   factory UserProfile.fromJson(Map<String, dynamic> json) {
     return UserProfile(
       id: json['id']?.toString() ?? '',
-      name: json['name']?.toString() ?? 'Dailzo Customer',
+      name: json['name']?.toString() ?? 'Dailzu Customer',
       phone: json['phone']?.toString() ?? '',
       email: json['email']?.toString() ?? '',
       role: json['role']?.toString() ?? 'CUSTOMER',

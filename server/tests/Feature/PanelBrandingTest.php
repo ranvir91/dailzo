@@ -17,7 +17,7 @@ class PanelBrandingTest extends TestCase
         $this->get('/admin')
             ->assertOk()
             ->assertSee('Atlas')
-            ->assertSee('images/Dailzo_logo.png', escape: false);
+            ->assertSee('images/Dailzu_logo.png', escape: false);
     }
 
     public function test_octa_shows_the_brand_name_next_to_the_dailzo_logo(): void
@@ -30,7 +30,7 @@ class PanelBrandingTest extends TestCase
         $this->get('/octa')
             ->assertOk()
             ->assertSee('Octa')
-            ->assertSee('images/Dailzo_logo.png', escape: false);
+            ->assertSee('images/Dailzu_logo.png', escape: false);
     }
 
     public function test_the_collapsed_sidebar_expand_button_uses_the_dailzo_icon_on_atlas(): void
@@ -41,7 +41,7 @@ class PanelBrandingTest extends TestCase
         $this->get('/admin')
             ->assertOk()
             ->assertSee('$store.sidebar.open()', escape: false)
-            ->assertSee('images/Dailzo_icon.png', escape: false);
+            ->assertSee('images/Dailzu_icon.png', escape: false);
     }
 
     public function test_the_collapsed_sidebar_expand_button_uses_the_dailzo_icon_on_octa(): void
@@ -53,6 +53,6 @@ class PanelBrandingTest extends TestCase
         $this->get('/octa')
             ->assertOk()
             ->assertSee('$store.sidebar.open()', escape: false)
-            ->assertSee('images/Dailzo_icon.png', escape: false);
+            ->assertSee('images/Dailzu_icon.png', escape: false);
     }
 }

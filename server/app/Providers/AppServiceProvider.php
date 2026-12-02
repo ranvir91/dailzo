@@ -44,5 +44,13 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(10)->by($request->input('phone_number') ?: $request->ip()),
             Limit::perDay(100)->by($request->input('phone_number') ?: $request->ip()),
         ]);
+
+        // Client error reports (ClientLogController): unauthenticated by
+        // necessity (the app can crash before login), so keyed by IP to
+        // blunt a crash loop or abuse from flooding the log files.
+        RateLimiter::for('client-logs', fn (Request $request) => [
+            Limit::perMinute(20)->by($request->ip()),
+            Limit::perDay(1000)->by($request->ip()),
+        ]);
     }
 }

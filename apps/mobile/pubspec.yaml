@@ -1,5 +1,5 @@
 name: dailzo_mobile
-description: Flutter customer app for the Dailzo quick-commerce experience.
+description: Flutter customer app for the Dailzu quick-commerce experience.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -29,7 +29,7 @@ flutter:
 # Run `dart run flutter_launcher_icons` after changing the source image to
 # regenerate the Android/iOS launcher icons from it.
 flutter_launcher_icons:
-  image_path: 'assets/branding/Dailzo_icon.png'
+  image_path: 'assets/branding/Dailzu_icon.png'
   android: true
   ios: true
   remove_alpha_ios: true

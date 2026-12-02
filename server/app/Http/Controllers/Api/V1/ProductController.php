@@ -15,7 +15,12 @@ class ProductController extends Controller
 {
     public function index(): JsonResponse
     {
-        $products = Product::active()->with(['category', 'brand'])
+        // Variant children (parent_id set — e.g. "Aata 10kg" under "Aata
+        // 5kg") are hidden from the main catalog listing: the app surfaces
+        // them as a pack-size picker on the parent's own detail page
+        // instead (see show() below), not as separate catalog entries.
+        $products = Product::active()->whereNull('parent_id')->with(['category', 'brand'])
+            ->withCount('variants')
             ->orderBy('sort_order')
             ->orderByDesc('created_at')
             ->get();
@@ -25,7 +30,9 @@ class ProductController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        $product = Product::active()->with(['category', 'brand'])->find($id);
+        $product = Product::active()
+            ->with(['category', 'brand', 'variants.category', 'variants.brand'])
+            ->find($id);
 
         return ApiResponse::success(
             $product,
@@ -49,8 +56,11 @@ class ProductController extends Controller
             'sku' => $data['sku'] ?? null,
             'item_code' => $data['itemCode'] ?? null,
             'hsn_sac_code' => $data['hsnSacCode'] ?? null,
+            'tax_rate_override' => $data['taxRateOverride'] ?? null,
             'brand_id' => $data['brandId'] ?? null,
             'unit' => $data['unit'] ?? null,
+            'parent_id' => $data['parentId'] ?? null,
+            'variant_label' => $data['variantLabel'] ?? null,
             'category_id' => $category->id,
             'price' => $data['price'],
             'discounted_price' => $data['discountedPrice'] ?? null,
@@ -60,6 +70,8 @@ class ProductController extends Controller
             'stock' => $data['stock'],
             'images' => UploadPath::normalizeMany($data['images'] ?? []),
             'sort_order' => $data['sortOrder'] ?? 0,
+            'is_best_seller' => $data['isBestSeller'] ?? false,
+            'is_latest' => $data['isLatest'] ?? false,
             'is_freebie' => $data['isFreebie'] ?? false,
             'freebie_price' => $data['freebiePrice'] ?? 1,
             'freebie_min_order_value' => $data['freebieMinOrderValue'] ?? 0,
@@ -88,9 +100,14 @@ class ProductController extends Controller
             'itemCode' => 'item_code',
             'hsnSacCode' => 'hsn_sac_code',
             'brandId' => 'brand_id',
+            'taxRateOverride' => 'tax_rate_override',
             'unit' => 'unit',
+            'parentId' => 'parent_id',
+            'variantLabel' => 'variant_label',
             'purchasePrice' => 'purchase_price',
             'partNo' => 'part_no',
+            'isBestSeller' => 'is_best_seller',
+            'isLatest' => 'is_latest',
             'isFreebie' => 'is_freebie',
             'freebiePrice' => 'freebie_price',
             'freebieMinOrderValue' => 'freebie_min_order_value',
@@ -152,12 +169,19 @@ class ProductController extends Controller
             ],
             'itemCode' => ['sometimes', 'nullable', 'string'],
             'hsnSacCode' => ['sometimes', 'nullable', 'string'],
+            'taxRateOverride' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
             'brandId' => ['sometimes', 'nullable', 'integer', 'exists:brands,id'],
             'unit' => ['sometimes', 'nullable', 'string'],
+            'parentId' => [
+                'sometimes', 'nullable', 'integer',
+                Rule::exists('products', 'id')->whereNull('parent_id'),
+                Rule::notIn([$ignoreId]),
+            ],
+            'variantLabel' => ['sometimes', 'nullable', 'string', 'max:255'],
             'category' => ['sometimes', 'nullable', 'string'],
             'categoryId' => ['sometimes', 'nullable', 'integer'],
             'price' => [$creating ? 'required' : 'sometimes', 'numeric', 'min:0'],
-            'discountedPrice' => ['sometimes', 'nullable'],
+            'discountedPrice' => [$creating ? 'required' : 'sometimes', 'numeric', 'min:0'],
             'purchasePrice' => ['sometimes', 'nullable'],
             'partNo' => ['sometimes', 'nullable', 'string'],
             'tags' => ['sometimes', 'array'],
@@ -166,6 +190,8 @@ class ProductController extends Controller
             'images' => ['sometimes', 'array'],
             'images.*' => ['string'],
             'sortOrder' => ['sometimes', 'nullable'],
+            'isBestSeller' => ['sometimes', 'boolean'],
+            'isLatest' => ['sometimes', 'boolean'],
             'isFreebie' => ['sometimes', 'boolean'],
             'freebiePrice' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'freebieMinOrderValue' => ['sometimes', 'nullable', 'numeric', 'min:0'],
@@ -173,7 +199,7 @@ class ProductController extends Controller
 
         $data = $request->validate($rules);
 
-        foreach (['discountedPrice', 'purchasePrice'] as $nullableNumber) {
+        foreach (['discountedPrice', 'purchasePrice', 'taxRateOverride'] as $nullableNumber) {
             if (array_key_exists($nullableNumber, $data)) {
                 $data[$nullableNumber] = ($data[$nullableNumber] === '' || $data[$nullableNumber] === null)
                     ? null
@@ -184,6 +210,11 @@ class ProductController extends Controller
             $data['sortOrder'] = ($data['sortOrder'] === '' || $data['sortOrder'] === null)
                 ? null
                 : (int) $data['sortOrder'];
+        }
+        if (array_key_exists('parentId', $data)) {
+            $data['parentId'] = ($data['parentId'] === '' || $data['parentId'] === null)
+                ? null
+                : (int) $data['parentId'];
         }
 
         return $data;

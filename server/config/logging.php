@@ -127,6 +127,40 @@ return [
             'path' => storage_path('logs/laravel.log'),
         ],
 
+        // Client error reports POSTed by the two Flutter apps (see
+        // ClientLogController) — read by the /logs viewer alongside the
+        // default 'laravel' channel above.
+        'mobile' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/mobile.log'),
+            'level' => env('LOG_LEVEL', 'debug'),
+            'replace_placeholders' => true,
+        ],
+
+        'delivery' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/delivery.log'),
+            'level' => env('LOG_LEVEL', 'debug'),
+            'replace_placeholders' => true,
+        ],
+
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Log viewer credentials
+    |--------------------------------------------------------------------------
+    |
+    | HTTP Basic Auth for the /logs route (see LogViewerAuth) — intentionally
+    | separate from the Atlas/Octa admin login so the admin can still read
+    | error logs while debugging a broken portal login. Left blank, the
+    | route stays locked (see LogViewerAuth) rather than falling back to a
+    | guessable default.
+    |
+    */
+    'viewer' => [
+        'username' => env('LOG_VIEWER_USERNAME'),
+        'password' => env('LOG_VIEWER_PASSWORD'),
     ],
 
 ];

@@ -43,6 +43,8 @@ class AtlasProductResourceTest extends TestCase
                 'brand_id' => $brand->id,
                 'unit' => 'PCS',
                 'price' => 1200,
+                'purchase_price' => 900,
+                'discounted_price' => 1100,
                 'stock' => 10,
             ])
             ->call('create')
@@ -65,6 +67,8 @@ class AtlasProductResourceTest extends TestCase
                 'name' => 'Combo Pack',
                 'category_id' => $category->id,
                 'price' => 199,
+                'purchase_price' => 120,
+                'discounted_price' => 199,
                 'stock' => 5,
                 'tags' => ['BOGO', 'Combo'],
             ])
@@ -171,14 +175,44 @@ class AtlasProductResourceTest extends TestCase
         $this->assertTrue($b->refresh()->is_active);
     }
 
-    public function test_purchase_price_and_part_no_are_not_on_the_product_form(): void
+    public function test_part_no_is_not_on_the_product_form_but_purchase_price_is(): void
     {
         $category = Category::factory()->create();
         $product = Product::factory()->create(['category_id' => $category->id]);
 
         Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
-            ->assertFormFieldDoesNotExist('purchase_price')
+            ->assertFormFieldExists('purchase_price')
             ->assertFormFieldDoesNotExist('part_no');
+    }
+
+    public function test_selling_price_is_required_to_create_a_product_but_purchase_price_is_not(): void
+    {
+        $category = Category::factory()->create();
+
+        Livewire::test(CreateProduct::class)
+            ->fillForm([
+                'name' => 'No Selling Price',
+                'category_id' => $category->id,
+                'price' => 100,
+                'stock' => 5,
+            ])
+            ->call('create')
+            ->assertHasFormErrors(['discounted_price'])
+            ->assertHasNoFormErrors(['purchase_price']);
+
+        Livewire::test(CreateProduct::class)
+            ->fillForm([
+                'name' => 'No Purchase Price',
+                'category_id' => $category->id,
+                'price' => 100,
+                'discounted_price' => 90,
+                'stock' => 5,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $product = Product::where('name', 'No Purchase Price')->firstOrFail();
+        $this->assertNull($product->purchase_price);
     }
 
     public function test_a_product_can_be_marked_as_a_freebie_with_its_own_price_and_threshold(): void
@@ -190,6 +224,8 @@ class AtlasProductResourceTest extends TestCase
                 'name' => 'Free Keychain',
                 'category_id' => $category->id,
                 'price' => 150,
+                'purchase_price' => 80,
+                'discounted_price' => 150,
                 'stock' => 20,
                 'is_freebie' => true,
                 'freebie_price' => 1,
@@ -202,5 +238,29 @@ class AtlasProductResourceTest extends TestCase
         $this->assertTrue($product->is_freebie);
         $this->assertSame('1.00', (string) $product->freebie_price);
         $this->assertSame('500.00', (string) $product->freebie_min_order_value);
+    }
+
+    public function test_a_product_can_be_linked_as_a_pack_size_variant_of_another(): void
+    {
+        $category = Category::factory()->create();
+        $parent = Product::factory()->create(['category_id' => $category->id, 'name' => 'Aata 5kg']);
+
+        Livewire::test(CreateProduct::class)
+            ->fillForm([
+                'name' => 'Aata 10kg',
+                'category_id' => $category->id,
+                'price' => 600,
+                'purchase_price' => 400,
+                'discounted_price' => 600,
+                'stock' => 10,
+                'parent_id' => $parent->id,
+                'variant_label' => '10kg',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $variant = Product::where('name', 'Aata 10kg')->firstOrFail();
+        $this->assertSame($parent->id, $variant->parent_id);
+        $this->assertSame('10kg', $variant->variant_label);
     }
 }
