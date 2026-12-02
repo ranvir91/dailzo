@@ -28,6 +28,9 @@ class ProductExporter extends Exporter
             ExportColumn::make('is_active')->label('is_active')
                 ->formatStateUsing(fn (?bool $state): string => $state ? '1' : '0'),
             ExportColumn::make('unit')->label('unit'),
+            ExportColumn::make('item_code')->label('item_code'),
+            ExportColumn::make('hsn_sac_code')->label('hsn_sac_code'),
+            ExportColumn::make('tax_rate_override')->label('tax_rate_override'),
             ExportColumn::make('variant_label')->label('variant_label'),
             ExportColumn::make('category.slug')->label('category'),
             ExportColumn::make('brand.name')->label('brand'),

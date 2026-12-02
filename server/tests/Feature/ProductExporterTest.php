@@ -62,13 +62,16 @@ class ProductExporterTest extends TestCase
             'stock' => 50,
             'is_active' => true,
             'unit' => 'PCS',
+            'item_code' => 'IC-9',
+            'hsn_sac_code' => '8504',
+            'tax_rate_override' => null,
             'variant_label' => null,
         ]);
 
         $row = ($this->makeExporter())($product);
 
         $this->assertSame([
-            (string) $product->id, 'CHG-001', 'Mobile Charger', '1200.00', '999.00', '50', '1', 'PCS', null, 'groceries', 'Acme',
+            (string) $product->id, 'CHG-001', 'Mobile Charger', '1200.00', '999.00', '50', '1', 'PCS', 'IC-9', '8504', null, null, 'groceries', 'Acme',
         ], $row);
     }
 

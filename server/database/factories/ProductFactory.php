@@ -3,10 +3,11 @@
 namespace Database\Factories;
 
 use App\Models\Category;
+use App\Models\Product;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Product>
+ * @extends Factory<Product>
  */
 class ProductFactory extends Factory
 {
@@ -17,6 +18,7 @@ class ProductFactory extends Factory
             'description' => fake()->sentence(),
             'category_id' => Category::factory(),
             'price' => fake()->randomFloat(2, 20, 500),
+            'purchase_price' => fake()->randomFloat(2, 10, 400),
             'discounted_price' => null,
             'stock' => fake()->numberBetween(0, 100),
             'reserved' => 0,

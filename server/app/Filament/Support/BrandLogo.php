@@ -18,7 +18,7 @@ class BrandLogo
 {
     public static function html(string $brandName): HtmlString
     {
-        $logoUrl = e(asset('images/Dailzo_logo.png'));
+        $logoUrl = e(asset('images/Dailzu_logo.png'));
         $brandName = e($brandName);
 
         return new HtmlString(

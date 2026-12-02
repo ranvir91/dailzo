@@ -3,7 +3,6 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Exports\CategoryExporter;
-use App\Filament\Imports\CategoryImporter;
 use App\Filament\Resources\CategoryResource\Pages;
 use App\Models\Category;
 use Filament\Actions\Exports\Enums\ExportFormat;
@@ -12,7 +11,6 @@ use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Actions\ExportBulkAction;
-use Filament\Tables\Actions\ImportAction;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -41,7 +39,16 @@ class CategoryResource extends Resource
                 ->helperText('Used by the storefront. Auto-filled from the name.'),
             Forms\Components\Textarea::make('description')->rows(2)->columnSpanFull(),
             Forms\Components\FileUpload::make('icon_url')
-                ->image()->disk('web')->directory('uploads')->visibility('public'),
+                ->image()->disk('web')->directory('uploads')->visibility('public')
+                // Same idea as product images (see ProductResource), smaller since
+                // this is just a category icon — "contain" fits the whole image
+                // inside the 120x120 box (resized, not cropped) client-side before
+                // it's even sent; any leftover space is filled white server-side
+                // on save (see Category::booted / App\Support\ImageBackground).
+                ->imageResizeTargetWidth('120')
+                ->imageResizeTargetHeight('120')
+                ->imageResizeMode('contain')
+                ->helperText('Images are automatically resized to fit 120×120px on upload, with a white background.'),
             Forms\Components\TextInput::make('tax_rate')->numeric()->step(0.01)->suffix('%')
                 ->default(0)->minValue(0)->maxValue(100)
                 ->helperText('GST applied to every product in this category, e.g. Food 0%, Clothes 5%, Electronics 18%, or a decimal rate like 12.5%. Product prices are entered tax-inclusive — this only splits them into base + tax for display and invoices.'),
@@ -54,11 +61,6 @@ class CategoryResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->headerActions([
-                ImportAction::make()
-                    ->importer(CategoryImporter::class)
-                    ->label('Bulk import via CSV'),
-            ])
             ->columns([
                 Tables\Columns\ImageColumn::make('icon_url')->disk('web')->label('Images')->circular(),
                 Tables\Columns\TextColumn::make('name')->searchable()->sortable(),

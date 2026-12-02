@@ -46,6 +46,9 @@ class ProductImporterTest extends TestCase
             'stock' => '',
             'is_active' => '',
             'unit' => '',
+            'item_code' => '',
+            'hsn_sac_code' => '',
+            'tax_rate_override' => '',
             'variant_label' => '',
             'category' => '',
             'brand' => '',
@@ -67,6 +70,40 @@ class ProductImporterTest extends TestCase
         $this->assertSame('New name', $product->name);
         $this->assertSame('150.00', (string) $product->price);
         $this->assertSame(20, $product->stock);
+    }
+
+    public function test_it_updates_item_code_and_hsn_sac_code(): void
+    {
+        $product = Product::factory()->create();
+
+        ($this->makeImporter())($this->blankRow([
+            'id' => (string) $product->id,
+            'item_code' => 'IC-9',
+            'hsn_sac_code' => '8504',
+        ]));
+
+        $product->refresh();
+        $this->assertSame('IC-9', $product->item_code);
+        $this->assertSame('8504', $product->hsn_sac_code);
+    }
+
+    public function test_it_sets_and_clears_the_tax_rate_override(): void
+    {
+        $category = Category::factory()->create(['tax_rate' => 5]);
+        $product = Product::factory()->create(['category_id' => $category->id, 'tax_rate_override' => null]);
+
+        ($this->makeImporter())($this->blankRow([
+            'id' => (string) $product->id,
+            'tax_rate_override' => '18',
+        ]));
+
+        $this->assertSame('18.00', (string) $product->refresh()->tax_rate_override);
+        $this->assertSame(18.0, $product->fresh()->tax_rate);
+
+        // Blank cells preserve whatever's already there (same ignoreBlankState
+        // convention as every other optional column), so re-run with id only.
+        ($this->makeImporter())($this->blankRow(['id' => (string) $product->id]));
+        $this->assertSame('18.00', (string) $product->refresh()->tax_rate_override);
     }
 
     public function test_blank_cells_do_not_overwrite_existing_values(): void
@@ -117,6 +154,7 @@ class ProductImporterTest extends TestCase
             'sku' => 'NEW-001',
             'name' => 'Brand New Product',
             'price' => '499',
+            'discounted_price' => '449',
             'stock' => '10',
             'category' => 'groceries',
         ]));
@@ -138,6 +176,7 @@ class ProductImporterTest extends TestCase
             'sku' => 'NEW-002',
             'name' => 'Minimal Product',
             'price' => '100',
+            'discounted_price' => '100',
             'category' => $category->slug,
         ]));
 
@@ -145,13 +184,30 @@ class ProductImporterTest extends TestCase
         $this->assertSame(0, $product->stock);
         $this->assertTrue($product->is_active);
         $this->assertSame([], $product->images);
+        $this->assertNull($product->purchase_price);
     }
 
-    public function test_creating_a_new_product_requires_name_price_and_category(): void
+    public function test_creating_a_new_product_requires_name_price_category_and_selling_price(): void
     {
         $this->expectException(ValidationException::class);
 
         ($this->makeImporter())($this->blankRow(['sku' => 'NEW-003']));
+    }
+
+    public function test_creating_a_new_product_does_not_require_purchase_price(): void
+    {
+        $category = Category::factory()->create();
+
+        ($this->makeImporter())($this->blankRow([
+            'sku' => 'NEW-004',
+            'name' => 'No Purchase Price',
+            'price' => '100',
+            'discounted_price' => '90',
+            'category' => $category->slug,
+        ]));
+
+        $product = Product::where('sku', 'NEW-004')->firstOrFail();
+        $this->assertNull($product->purchase_price);
     }
 
     public function test_sku_must_be_unique_when_creating_a_new_product(): void

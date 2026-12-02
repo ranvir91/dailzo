@@ -76,7 +76,7 @@ class ProductImporter extends Importer
                 ->label('Selling price')
                 ->numeric()
                 ->ignoreBlankState()
-                ->rules(['nullable', 'numeric', 'min:0'])
+                ->rules(fn ($record) => [$record?->exists ? 'nullable' : 'required', 'numeric', 'min:0'])
                 ->example(999),
             ImportColumn::make('stock')
                 ->integer()
@@ -93,6 +93,22 @@ class ProductImporter extends Importer
                 ->ignoreBlankState()
                 ->rules(['nullable', 'string'])
                 ->example('PCS'),
+            ImportColumn::make('item_code')
+                ->ignoreBlankState()
+                ->rules(['nullable', 'string', 'max:255'])
+                ->example('IC-9'),
+            ImportColumn::make('hsn_sac_code')
+                ->ignoreBlankState()
+                ->rules(['nullable', 'string', 'max:255'])
+                ->example('8504')
+                ->helperText('Required on GST invoices.'),
+            ImportColumn::make('tax_rate_override')
+                ->label('GST override (%)')
+                ->numeric()
+                ->ignoreBlankState()
+                ->rules(['nullable', 'numeric', 'min:0', 'max:100'])
+                ->example(18)
+                ->helperText('Leave blank to use the category\'s GST rate; set only for exceptions.'),
             ImportColumn::make('variant_label')
                 ->label('Pack size')
                 ->ignoreBlankState()

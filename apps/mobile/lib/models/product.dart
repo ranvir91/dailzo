@@ -27,6 +27,8 @@ class Product {
     this.variantLabel = '',
     this.variants = const [],
     this.hasVariants = false,
+    this.isBestSeller = false,
+    this.isLatest = false,
     String? displayName,
   }) : displayName = (displayName != null && displayName.isNotEmpty)
             ? displayName
@@ -87,6 +89,13 @@ class Product {
   /// the listing's own `variants_count` (see Product::getHasVariantsAttribute
   /// on the backend), not the (usually empty, on a tile) [variants] list.
   final bool hasVariants;
+
+  /// Atlas-curated merchandising flags (Catalog > Products) — drive both the
+  /// "Best seller"/"Latest" sort modes and could back a storefront filter
+  /// chip later. Manually toggled by an admin, not derived from stock/sales
+  /// data or createdAt.
+  final bool isBestSeller;
+  final bool isLatest;
 
   /// "Aata 10kg (10kg)" — [name] with its pack size appended when set, so a
   /// cart/order line can tell apart the same base product in different
@@ -190,6 +199,8 @@ class Product {
               .toList() ??
           const [],
       hasVariants: json['hasVariants'] == true,
+      isBestSeller: json['isBestSeller'] == true,
+      isLatest: json['isLatest'] == true,
       displayName: json['displayName']?.toString(),
     );
   }
