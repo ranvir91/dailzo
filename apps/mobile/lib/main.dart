@@ -73,7 +73,7 @@ class _DailzoAppState extends State<DailzoApp> {
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Dailzo',
+      title: 'Dailzu',
       theme: ThemeData(useMaterial3: true, colorScheme: colorScheme),
       // No login gate here: browsing is open to everyone. HomeScreen itself
       // prompts login only for the actions that actually need an account
