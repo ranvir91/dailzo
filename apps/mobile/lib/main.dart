@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -10,6 +12,7 @@ import 'models/offer.dart';
 import 'models/order.dart';
 import 'models/product.dart';
 import 'models/serviceable_pincode.dart';
+import 'models/sort_option.dart';
 import 'models/user_profile.dart';
 import 'screens/cart_screen.dart';
 import 'screens/checkout_screen.dart';
@@ -21,11 +24,20 @@ import 'screens/product_detail_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/tagged_products_screen.dart';
 import 'services/api_service.dart';
+import 'services/crash_reporter.dart';
 import 'services/freebie_pricing.dart';
 import 'widgets/freebie_unlocked_sheet.dart';
 import 'widgets/product_tile.dart';
 
 void main() {
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    CrashReporter.report(details.exception, details.stack);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    CrashReporter.report(error, stack);
+    return true;
+  };
   runApp(const DailzoApp());
 }
 
@@ -72,7 +84,7 @@ class _DailzoAppState extends State<DailzoApp> {
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Dailzo',
+      title: 'Dailzu',
       theme: ThemeData(useMaterial3: true, colorScheme: colorScheme),
       // No login gate here: browsing is open to everyone. HomeScreen itself
       // prompts login only for the actions that actually need an account
@@ -101,6 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _error;
   String _searchText = '';
   String _selectedCategoryId = 'all';
+  ProductSortOption _sortOption = ProductSortOption.recommended;
   String _selectedPincode = '';
 
   final _searchController = TextEditingController();
@@ -405,7 +418,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<Product> _filteredProducts() {
     final lowerSearch = _searchText.trim().toLowerCase();
-    return _products.where((product) {
+    final filtered = _products.where((product) {
       final categoryMatch = _selectedCategoryId == 'all' ||
           product.categoryId == _selectedCategoryId;
       final textMatch = lowerSearch.isEmpty ||
@@ -413,6 +426,44 @@ class _HomeScreenState extends State<HomeScreen> {
           product.description.toLowerCase().contains(lowerSearch);
       return categoryMatch && textMatch;
     }).toList();
+    return sortProducts(filtered, _sortOption);
+  }
+
+  Future<void> _pickSortOption() async {
+    final selected = await showModalBottomSheet<ProductSortOption>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Sort by',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              ),
+            ),
+            for (final option in ProductSortOption.values)
+              ListTile(
+                title: Text(option.label),
+                trailing: option == _sortOption
+                    ? Icon(Icons.check,
+                        color: Theme.of(sheetContext).colorScheme.primary)
+                    : null,
+                onTap: () => Navigator.of(sheetContext).pop(option),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (selected != null && mounted) {
+      setState(() => _sortOption = selected);
+    }
   }
 
   Map<String, Product> _productMap() => {
@@ -563,7 +614,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Image.asset('assets/branding/Dailzo_logo.png',
+                  Image.asset('assets/branding/Dailzu_logo.png',
                       width: 84, height: 30, fit: BoxFit.contain),
                   const SizedBox(width: 8),
                   Expanded(
@@ -977,6 +1028,14 @@ class _HomeScreenState extends State<HomeScreen> {
             _buildOffersSection(),
           ],
           const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _pickSortOption,
+              icon: const Icon(Icons.sort, size: 18),
+              label: Text('Sort: ${_sortOption.label}'),
+            ),
+          ),
           if (products.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 40),

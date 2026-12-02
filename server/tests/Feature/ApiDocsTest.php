@@ -10,7 +10,7 @@ class ApiDocsTest extends TestCase
     {
         $this->get('/docs')
             ->assertOk()
-            ->assertSee('Dailzo API', escape: false);
+            ->assertSee('Dailzu API', escape: false);
     }
 
     public function test_the_openapi_spec_lists_routes_from_every_api_surface(): void

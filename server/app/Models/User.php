@@ -59,16 +59,6 @@ class User extends Authenticatable implements FilamentUser
         return $this->role === 'ADMIN';
     }
 
-    public function isVendor(): bool
-    {
-        return $this->role === 'VENDOR';
-    }
-
-    public function isDeliveryPartner(): bool
-    {
-        return $this->role === 'DELIVERY_PARTNER';
-    }
-
     public function vendorProfile()
     {
         return $this->hasOne(Vendor::class);

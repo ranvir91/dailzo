@@ -5,7 +5,7 @@ namespace App\Support;
 use Illuminate\Http\JsonResponse;
 
 /**
- * Builds the response envelope every Dailzo API endpoint returns:
+ * Builds the response envelope every Dailzu API endpoint returns:
  *
  *   { "success": true,  "data": {...}, "message": "..." }
  *   { "success": false, "message": "...", "errors": [...] }

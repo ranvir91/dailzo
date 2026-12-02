@@ -40,7 +40,9 @@ class OctaPanelProvider extends PanelProvider
             ->brandLogoHeight('2.5rem')
             ->login(Login::class)
             ->sidebarCollapsibleOnDesktop()
+            ->sidebarWidth('15rem')
             ->maxContentWidth(MaxWidth::Full)
+            ->breadcrumbs(false)
             ->colors([
                 'primary' => Color::Indigo,
             ])

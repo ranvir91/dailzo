@@ -11,11 +11,11 @@ class HealthController extends Controller
     {
         return response()->json([
             'success' => true,
-            'message' => 'Dailzo backend is running',
+            'message' => 'Dailzu backend is running',
             'data' => [
                 'status' => 'ok',
                 'timestamp' => now()->toIso8601String(),
-                'service' => 'dailzo-backend',
+                'service' => 'dailzu-backend',
             ],
         ]);
     }

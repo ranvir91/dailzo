@@ -1,5 +1,5 @@
 name: dailzo_partner
-description: Flutter app for Dailzo delivery partners.
+description: Flutter app for Dailzu delivery partners.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -27,5 +27,5 @@ flutter:
 # regenerate the Android launcher icon from it. This app only targets
 # Android (see android/ — no ios/ directory), so only that platform is set.
 flutter_launcher_icons:
-  image_path: 'assets/branding/Dailzo_icon.png'
+  image_path: 'assets/branding/Dailzu_icon.png'
   android: true

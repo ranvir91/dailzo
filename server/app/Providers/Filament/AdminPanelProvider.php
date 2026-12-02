@@ -16,6 +16,7 @@ use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\MaxWidth;
 use Filament\Tables\View\TablesRenderHook;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -37,7 +38,13 @@ class AdminPanelProvider extends PanelProvider
             ->brandLogoHeight('2.5rem')
             ->login(Login::class)
             ->sidebarCollapsibleOnDesktop()
+            ->sidebarWidth('15rem')
             ->maxContentWidth(MaxWidth::Full)
+            ->breadcrumbs(false)
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): string => view('filament.compact-styles')->render(),
+            )
             ->renderHook(
                 TablesRenderHook::TOOLBAR_SEARCH_BEFORE,
                 fn (): string => view('filament.tables.user-type-filter', [

@@ -209,15 +209,6 @@ class ApiService {
     return 'We couldn\'t update your profile right now. Please try again.';
   }
 
-  Future<String> getHealth() async {
-    final json = await _request(method: 'GET', path: '/health');
-    final data = json['data'];
-    if (data is Map<String, dynamic>) {
-      return data['status']?.toString() ?? 'ok';
-    }
-    return 'ok';
-  }
-
   Future<List<Category>> fetchCategories() async {
     final json = await _request(method: 'GET', path: '/categories');
     final data = json['data'];

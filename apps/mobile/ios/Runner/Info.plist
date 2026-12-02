@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Dailzo Mobile</string>
+	<string>Dailzu Mobile</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -27,9 +27,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Dailzo uses the microphone for voice search on the home page.</string>
+	<string>Dailzu uses the microphone for voice search on the home page.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Dailzo converts your spoken search into text to find products.</string>
+	<string>Dailzu converts your spoken search into text to find products.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

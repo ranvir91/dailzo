@@ -51,8 +51,9 @@ class OrderController extends Controller
         $prices = $products->map(fn (Product $p) => (float) ($p->discounted_price ?? $p->price));
 
         // Snapshotted onto each order_item below so a category's tax_rate
+        // (or a product's own override — see Product::getTaxRateAttribute)
         // changing later never rewrites an already-placed order's invoice.
-        $taxRates = $products->map(fn (Product $p) => (float) ($p->category?->tax_rate ?? 0));
+        $taxRates = $products->map(fn (Product $p) => (float) $p->tax_rate);
 
         // order_items.mrp snapshots the product's MRP (= price, now that
         // there's no separate mrp field) at order time, distinct from the

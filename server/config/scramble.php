@@ -50,11 +50,11 @@ return [
         /*
          * Description rendered on the home page of the API documentation (`/docs`).
          */
-        'description' => 'REST API for the Dailzo customer app, delivery-partner app, and admin/vendor panels.',
+        'description' => 'REST API for the Dailzu customer app, delivery-partner app, and admin/vendor panels.',
     ],
 
     'ui' => [
-        'title' => 'Dailzo API',
+        'title' => 'Dailzu API',
     ],
 
     /*

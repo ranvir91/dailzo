@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ImageBackground;
 use App\Support\SerializesToCamelCase;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -26,6 +27,17 @@ class Product extends Model
                 Storage::disk('web')->delete($product->images);
             }
         });
+
+        // The upload form resizes client-side with "contain" (see
+        // ProductResource) so nothing gets cropped, but that leaves
+        // transparent padding wherever the image doesn't fill the full
+        // 360x360 square — flatten it onto white so it doesn't look
+        // see-through against the app's own background.
+        static::saving(function (Product $product) {
+            if ($product->isDirty('images') && ! empty($product->images)) {
+                ImageBackground::flattenManyToWhite('web', $product->images);
+            }
+        });
     }
 
     protected $fillable = [
@@ -35,6 +47,7 @@ class Product extends Model
         'sku',
         'item_code',
         'hsn_sac_code',
+        'tax_rate_override',
         'brand_id',
         'unit',
         'parent_id',
@@ -50,6 +63,8 @@ class Product extends Model
         'images',
         'sort_order',
         'is_active',
+        'is_best_seller',
+        'is_latest',
         'is_freebie',
         'freebie_price',
         'freebie_min_order_value',
@@ -58,10 +73,12 @@ class Product extends Model
     /**
      * taxRate/basePrice/taxAmount are computed, not columns — the product's
      * selling price is entered tax-inclusive, and the split is derived from
-     * its category's tax_rate (see Category::tax_rate) on the fly so it
-     * always reflects the category's current rate. Needs `category` eager
-     * loaded (ProductController's index/show already do) or each one
-     * triggers its own query.
+     * either this product's own tax_rate_override or, when that's blank,
+     * its category's tax_rate (see Category::tax_rate and
+     * Product::getTaxRateAttribute) on the fly so it always reflects the
+     * category's current rate. Needs `category` eager loaded
+     * (ProductController's index/show already do) or each one triggers its
+     * own query.
      */
     protected $appends = ['tax_rate', 'base_price', 'tax_amount', 'has_variants', 'display_name'];
 
@@ -73,10 +90,13 @@ class Product extends Model
             'price' => 'decimal:2',
             'discounted_price' => 'decimal:2',
             'purchase_price' => 'decimal:2',
+            'tax_rate_override' => 'decimal:2',
             'stock' => 'integer',
             'reserved' => 'integer',
             'sort_order' => 'integer',
             'is_active' => 'boolean',
+            'is_best_seller' => 'boolean',
+            'is_latest' => 'boolean',
             'is_freebie' => 'boolean',
             'freebie_price' => 'decimal:2',
             'freebie_min_order_value' => 'decimal:2',
@@ -106,8 +126,19 @@ class Product extends Model
         return $discounted > 0 ? $discounted : (float) $this->price;
     }
 
+    /**
+     * The GST rate actually applied to this product: its own override when
+     * set, otherwise whatever its category currently charges. Exceptions
+     * like a medicated soap at 18% inside an otherwise-5% category are set
+     * once here, on the product, rather than by moving it to a different
+     * category or changing the rate for everything else in that category.
+     */
     public function getTaxRateAttribute(): float
     {
+        if ($this->tax_rate_override !== null) {
+            return (float) $this->tax_rate_override;
+        }
+
         return (float) ($this->category?->tax_rate ?? 0);
     }
 
@@ -128,16 +159,6 @@ class Product extends Model
     public function getTaxAmountAttribute(): float
     {
         return round($this->sellingPrice() - $this->base_price, 2);
-    }
-
-    public function orderItems()
-    {
-        return $this->hasMany(OrderItem::class);
-    }
-
-    public function cartItems()
-    {
-        return $this->hasMany(CartItem::class);
     }
 
     /** The product this is a pack-size/weight variant of (e.g. "Aata 10kg" -> parent "Aata 5kg"), if any. */

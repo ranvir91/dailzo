@@ -3,7 +3,6 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Exports\ProductExporter;
-use App\Filament\Imports\ProductImporter;
 use App\Filament\Resources\ProductResource\Pages;
 use App\Models\Category;
 use App\Models\Product;
@@ -13,12 +12,11 @@ use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Actions\ExportBulkAction;
-use Filament\Tables\Actions\ImportAction;
-use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class ProductResource extends Resource
@@ -91,15 +89,28 @@ class ProductResource extends Resource
                             Forms\Components\TextInput::make('price')->label('MRP')->numeric()->prefix('₹')
                                 ->required()->minValue(0)->live(onBlur: true)
                                 ->helperText('Tax-inclusive MRP. Charged unless a selling price is set.'),
-                            Forms\Components\TextInput::make('discounted_price')->label('Selling price')->numeric()->prefix('₹')->minValue(0)
-                                ->live(onBlur: true)
-                                ->helperText('Leave blank to charge the MRP directly.'),
+                            Forms\Components\TextInput::make('purchase_price')->label('Purchase price')->numeric()->prefix('₹')
+                                ->minValue(0)
+                                ->helperText('What this costs us — never shown to the customer. Optional.'),
+                            Forms\Components\TextInput::make('discounted_price')->label('Selling price')->numeric()->prefix('₹')
+                                ->required(fn (string $operation): bool => $operation === 'create')
+                                ->minValue(0)->live(onBlur: true)
+                                ->helperText('What the customer actually pays. Set the same as MRP if there\'s no discount. Required for new products.'),
                             Forms\Components\TextInput::make('stock')->numeric()->integer()->default(0)->minValue(0),
                             Forms\Components\TextInput::make('reserved')->numeric()->integer()->default(0)->minValue(0),
                             Forms\Components\TextInput::make('sort_order')->numeric()->integer()->default(0)
                                 ->helperText('Lower numbers show first.'),
                             Forms\Components\Toggle::make('is_active')->label('Active')->default(true)
                                 ->helperText('Off hides this product from the storefront.'),
+                            Forms\Components\Toggle::make('is_best_seller')->label('Best seller')
+                                ->helperText('Lets the app filter/highlight this as a best seller.'),
+                            Forms\Components\Toggle::make('is_latest')->label('Latest')
+                                ->helperText('Lets the app filter/highlight this as a new arrival.'),
+                            Forms\Components\TextInput::make('tax_rate_override')
+                                ->label('GST override (%)')
+                                ->numeric()->suffix('%')->minValue(0)->maxValue(100)
+                                ->live(onBlur: true)
+                                ->helperText('Leave blank to use the category\'s GST rate. Set this only for exceptional products'),
                             Forms\Components\Placeholder::make('tax_breakdown')
                                 ->label('Tax breakdown at this price')
                                 ->content(function (Forms\Get $get) {
@@ -107,11 +118,15 @@ class ProductResource extends Resource
                                     if ($price <= 0) {
                                         return 'Enter a price to see the base/tax split.';
                                     }
-                                    $rate = (float) (Category::find($get('category_id'))?->tax_rate ?? 0);
+                                    $override = $get('tax_rate_override');
+                                    $rate = ($override !== null && $override !== '')
+                                        ? (float) $override
+                                        : (float) (Category::find($get('category_id'))?->tax_rate ?? 0);
                                     $base = $rate > 0 ? round($price / (1 + $rate / 100), 2) : round($price, 2);
                                     $tax = round($price - $base, 2);
+                                    $source = ($override !== null && $override !== '') ? 'product override' : 'category default';
 
-                                    return "Base price ₹{$base} + Tax ({$rate}%) ₹{$tax} = ₹{$price}";
+                                    return "Base price ₹{$base} + Tax ({$rate}%, {$source}) ₹{$tax} = ₹{$price}";
                                 })
                                 ->columnSpanFull(),
                         ])->columns(3),
@@ -163,30 +178,64 @@ class ProductResource extends Resource
                             Forms\Components\FileUpload::make('images')
                                 ->multiple()->image()->reorderable()->appendFiles()
                                 ->disk('web')->directory('uploads')->visibility('public')
+                                // Every upload is scaled down to fit a 360x360 box — matches
+                                // the tile size used across the app and keeps catalog images
+                                // lightweight. "contain" fits the whole image inside that box
+                                // (resized, not cropped) rather than cutting off any of it; any
+                                // leftover space is filled white server-side on save (see
+                                // Product::booted / App\Support\ImageBackground), not transparent.
+                                // Applied client-side before the file is even sent, so it needs
+                                // no separate image-editor step from the admin.
+                                ->imageResizeTargetWidth('360')
+                                ->imageResizeTargetHeight('360')
+                                ->imageResizeMode('contain')
+                                ->helperText('Images are automatically resized to fit 360×360px on upload, with a white background.')
                                 ->columnSpanFull(),
                         ]),
                 ]),
         ]);
     }
 
+    /** Opens a simple lightbox with every image at full size — clicking the thumbnail is how you "zoom" a product's photos. */
+    protected static function imageZoomAction(): Tables\Actions\Action
+    {
+        return Tables\Actions\Action::make('zoom')
+            ->label('')
+            ->modalHeading(fn (Product $record) => $record->name)
+            ->modalContent(fn (Product $record) => view('filament.products.image-zoom', [
+                'imageUrls' => collect($record->images ?? [])->map(fn ($path) => Storage::disk('web')->url($path))->all(),
+                'productName' => $record->name,
+            ]))
+            ->modalSubmitAction(false)
+            ->modalCancelAction(false)
+            ->modalWidth('2xl');
+    }
+
     public static function table(Table $table): Table
     {
         return $table
-            ->headerActions([
-                ImportAction::make()
-                    ->importer(ProductImporter::class)
-                    ->label('Bulk import via CSV'),
-            ])
             ->columns([
-                Tables\Columns\ImageColumn::make('images')->disk('web')->stacked()->limit(3)->label('Images')->circular(),
-                Tables\Columns\TextColumn::make('name')->searchable()->sortable(),
+                Tables\Columns\ImageColumn::make('images')->disk('web')->stacked()->limit(3)->label('Images')->circular()
+                    ->action(static::imageZoomAction()),
+                Tables\Columns\TextColumn::make('name')->searchable()->sortable()
+                    ->url(fn (Product $record) => static::getUrl('edit', ['record' => $record])),
                 Tables\Columns\TextColumn::make('item_code')->label('Item code')->searchable()->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('sku')->label('SKU')->searchable()->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('hsn_sac_code')->label('HSN/SAC')->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\TextColumn::make('brand.name')->label('Brand')->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\TextColumn::make('category.name')->badge()->sortable()->searchable(),
-                Tables\Columns\TextColumn::make('category.tax_rate')->label('Tax')->suffix('%')->toggleable(),
+                Tables\Columns\TextColumn::make('brand.name')->label('Brand')
+                    ->url(fn (Product $record) => $record->brand_id
+                        ? static::getUrl('index', ['tableFilters' => ['brand' => ['value' => $record->brand_id]]])
+                        : null),
+                Tables\Columns\TextColumn::make('category.name')->badge()->sortable()->searchable()
+                    ->url(fn (Product $record) => static::getUrl('index', ['tableFilters' => ['category' => ['value' => $record->category_id]]])),
+                Tables\Columns\TextColumn::make('tax_rate')->label('GST')->suffix('%')
+                    ->tooltip(fn (Product $record) => $record->tax_rate_override !== null
+                        ? 'Product override'
+                        : 'Category default'),
+                Tables\Columns\TextColumn::make('category.tax_rate')->label('Category GST')->suffix('%')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('tax_rate_override')->label('GST override')->suffix('%')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('price')->label('MRP')->money('INR')->sortable(),
+                Tables\Columns\TextColumn::make('purchase_price')->label('Purchase price')->money('INR')->sortable(),
                 Tables\Columns\TextColumn::make('discounted_price')->label('Selling price')->money('INR')->placeholder('—')->sortable(),
                 Tables\Columns\TextColumn::make('unit')->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('parent.name')->label('Variant of')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
@@ -196,14 +245,18 @@ class ProductResource extends Resource
                     ->color(fn ($state) => $state > 0 ? 'success' : 'danger'),
                 Tables\Columns\TextColumn::make('sort_order')->numeric()->sortable()->toggleable(),
                 Tables\Columns\ToggleColumn::make('is_active')->label('Active'),
+                Tables\Columns\ToggleColumn::make('is_best_seller')->label('Best seller')->sortable()->toggleable(),
+                Tables\Columns\ToggleColumn::make('is_latest')->label('Latest')->sortable()->toggleable(),
                 Tables\Columns\IconColumn::make('is_freebie')->label('Freebie')->boolean()->toggleable(),
                 Tables\Columns\TextColumn::make('created_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('sort_order')
-            ->filtersLayout(FiltersLayout::AboveContent)
             ->filters([
                 Tables\Filters\SelectFilter::make('category')
                     ->relationship('category', 'name')
+                    ->searchable()->preload(),
+                Tables\Filters\SelectFilter::make('brand')
+                    ->relationship('brand', 'name')
                     ->searchable()->preload(),
                 Tables\Filters\TernaryFilter::make('is_active'),
                 Tables\Filters\TrashedFilter::make(),
