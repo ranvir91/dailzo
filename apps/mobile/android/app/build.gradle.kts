@@ -19,7 +19,7 @@ if (hasKeystoreProperties) {
 }
 
 android {
-    namespace = "com.etradebharat.dailzo"
+    namespace = "com.dailzu.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -29,7 +29,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.etradebharat.dailzo"
+        applicationId = "com.dailzu.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

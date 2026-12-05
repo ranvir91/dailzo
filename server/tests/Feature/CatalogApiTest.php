@@ -27,6 +27,49 @@ class CatalogApiTest extends TestCase
             ->assertJsonPath('data.0.category.name', $product->category->name);
     }
 
+    public function test_products_endpoint_returns_an_etag_and_a_304_when_the_client_already_has_it(): void
+    {
+        Product::factory()->create();
+
+        $first = $this->getJson('/api/v1/products')->assertOk();
+        $etag = $first->headers->get('ETag');
+        $this->assertNotEmpty($etag);
+
+        $this->withHeaders(['If-None-Match' => $etag])
+            ->getJson('/api/v1/products')
+            ->assertStatus(304);
+    }
+
+    public function test_products_etag_changes_once_a_product_is_edited(): void
+    {
+        $product = Product::factory()->create(['name' => 'Before']);
+
+        $etag = $this->getJson('/api/v1/products')->assertOk()->headers->get('ETag');
+
+        $this->actingAsUser(User::factory()->admin()->create())
+            ->patchJson("/api/v1/products/{$product->id}", ['name' => 'After'])
+            ->assertOk();
+
+        // A stale If-None-Match from before the edit must not short-circuit
+        // to a 304 — the client needs the fresh payload (see
+        // Product::booted()'s saved/deleted hooks invalidating CatalogCache).
+        $this->withHeaders(['If-None-Match' => $etag])
+            ->getJson('/api/v1/products')
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'After');
+    }
+
+    public function test_categories_endpoint_also_supports_etag_304(): void
+    {
+        Category::factory()->create();
+
+        $etag = $this->getJson('/api/v1/categories')->assertOk()->headers->get('ETag');
+
+        $this->withHeaders(['If-None-Match' => $etag])
+            ->getJson('/api/v1/categories')
+            ->assertStatus(304);
+    }
+
     public function test_creating_a_product_requires_an_admin(): void
     {
         $payload = ['name' => 'X', 'price' => 10, 'discountedPrice' => 10, 'stock' => 5, 'category' => Category::factory()->create()->slug];

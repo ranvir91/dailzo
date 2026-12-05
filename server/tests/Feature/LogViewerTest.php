@@ -61,4 +61,62 @@ class LogViewerTest extends TestCase
             ->assertOk()
             ->assertSee('laravel.log');
     }
+
+    public function test_entries_are_grouped_by_timestamped_line_and_shown_newest_first(): void
+    {
+        config(['logging.viewer.username' => 'tester', 'logging.viewer.password' => 'secret']);
+
+        $path = storage_path('logs/laravel.log');
+        file_put_contents($path, implode("\n", [
+            '[2026-12-01 10:00:00] local.INFO: first event',
+            '[2026-12-01 10:00:05] local.ERROR: second event',
+            'Stack trace continuation line for the second event',
+        ])."\n");
+
+        $response = $this->withHeaders($this->basicAuth('tester', 'secret'))
+            ->get('/logs?log=laravel')
+            ->assertOk();
+
+        $response->assertSeeInOrder(['second event', 'Stack trace continuation line for the second event', 'first event']);
+
+        @unlink($path);
+    }
+
+    public function test_search_filters_entries_and_highlights_the_match(): void
+    {
+        config(['logging.viewer.username' => 'tester', 'logging.viewer.password' => 'secret']);
+
+        $path = storage_path('logs/laravel.log');
+        file_put_contents($path, implode("\n", [
+            '[2026-12-01 10:00:00] local.INFO: unrelated event',
+            '[2026-12-01 10:00:05] local.ERROR: payment gateway timeout',
+        ])."\n");
+
+        $this->withHeaders($this->basicAuth('tester', 'secret'))
+            ->get('/logs?log=laravel&q=gateway')
+            ->assertOk()
+            ->assertDontSee('unrelated event')
+            ->assertSee('<mark>gateway</mark>', false);
+
+        @unlink($path);
+    }
+
+    public function test_level_filter_hides_entries_of_other_levels(): void
+    {
+        config(['logging.viewer.username' => 'tester', 'logging.viewer.password' => 'secret']);
+
+        $path = storage_path('logs/laravel.log');
+        file_put_contents($path, implode("\n", [
+            '[2026-12-01 10:00:00] local.INFO: informational event',
+            '[2026-12-01 10:00:05] local.ERROR: broken event',
+        ])."\n");
+
+        $this->withHeaders($this->basicAuth('tester', 'secret'))
+            ->get('/logs?log=laravel&level=error')
+            ->assertOk()
+            ->assertDontSee('informational event')
+            ->assertSee('broken event');
+
+        @unlink($path);
+    }
 }

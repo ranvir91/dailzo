@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CatalogCache;
 use App\Support\ImageBackground;
 use App\Support\SerializesToCamelCase;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,11 @@ class Category extends Model
 
     protected static function booted(): void
     {
+        // Keeps the cached /categories list AND /products list (categories
+        // eager-load into it) from serving stale data past this save/delete.
+        static::saved(fn () => CatalogCache::forgetAll());
+        static::deleted(fn () => CatalogCache::forgetAll());
+
         // The upload form resizes client-side with "contain" (see
         // CategoryResource) so nothing gets cropped, but that leaves
         // transparent padding wherever the icon doesn't fill the full

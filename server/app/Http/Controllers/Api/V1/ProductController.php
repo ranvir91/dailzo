@@ -6,26 +6,34 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Product;
 use App\Support\ApiResponse;
+use App\Support\CatalogCache;
 use App\Support\UploadPath;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        // Variant children (parent_id set — e.g. "Aata 10kg" under "Aata
-        // 5kg") are hidden from the main catalog listing: the app surfaces
-        // them as a pack-size picker on the parent's own detail page
-        // instead (see show() below), not as separate catalog entries.
-        $products = Product::active()->whereNull('parent_id')->with(['category', 'brand'])
-            ->withCount('variants')
-            ->orderBy('sort_order')
-            ->orderByDesc('created_at')
-            ->get();
+        // Cached (invalidated from Product/Category/Brand model events, see
+        // CatalogCache) so a basic shared-hosting DB connection pool isn't
+        // hit on every app open — the 10-minute TTL is just a backstop in
+        // case a write happens outside Eloquent (e.g. tinker/raw SQL).
+        $products = Cache::remember(CatalogCache::PRODUCTS, now()->addMinutes(10), function () {
+            // Variant children (parent_id set — e.g. "Aata 10kg" under "Aata
+            // 5kg") are hidden from the main catalog listing: the app surfaces
+            // them as a pack-size picker on the parent's own detail page
+            // instead (see show() below), not as separate catalog entries.
+            return Product::active()->whereNull('parent_id')->with(['category', 'brand'])
+                ->withCount('variants')
+                ->orderBy('sort_order')
+                ->orderByDesc('created_at')
+                ->get();
+        });
 
-        return ApiResponse::success($products, 'Products fetched successfully');
+        return ApiResponse::cached($products, $request, 'Products fetched successfully');
     }
 
     public function show(string $id): JsonResponse

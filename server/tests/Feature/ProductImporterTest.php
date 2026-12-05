@@ -43,6 +43,7 @@ class ProductImporterTest extends TestCase
             'name' => '',
             'price' => '',
             'discounted_price' => '',
+            'purchase_price' => '',
             'stock' => '',
             'is_active' => '',
             'unit' => '',
@@ -192,6 +193,23 @@ class ProductImporterTest extends TestCase
         $this->expectException(ValidationException::class);
 
         ($this->makeImporter())($this->blankRow(['sku' => 'NEW-003']));
+    }
+
+    public function test_importing_a_purchase_price_persists_it(): void
+    {
+        $category = Category::factory()->create();
+
+        ($this->makeImporter())($this->blankRow([
+            'sku' => 'NEW-005',
+            'name' => 'Has Purchase Price',
+            'price' => '100',
+            'discounted_price' => '90',
+            'purchase_price' => '72.50',
+            'category' => $category->slug,
+        ]));
+
+        $product = Product::where('sku', 'NEW-005')->firstOrFail();
+        $this->assertSame('72.50', (string) $product->purchase_price);
     }
 
     public function test_creating_a_new_product_does_not_require_purchase_price(): void

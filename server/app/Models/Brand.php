@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CatalogCache;
 use App\Support\SerializesToCamelCase;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,14 @@ class Brand extends Model
     use HasFactory;
     use SerializesToCamelCase;
     use SoftDeletes;
+
+    protected static function booted(): void
+    {
+        // Brands eager-load into the cached /products list (see
+        // ProductController::index), so a rename must invalidate it too.
+        static::saved(fn () => CatalogCache::forgetProducts());
+        static::deleted(fn () => CatalogCache::forgetProducts());
+    }
 
     protected $fillable = [
         'name',

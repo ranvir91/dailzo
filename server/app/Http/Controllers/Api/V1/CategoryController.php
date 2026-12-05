@@ -5,20 +5,27 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Support\ApiResponse;
+use App\Support\CatalogCache;
 use App\Support\UploadPath;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class CategoryController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $categories = Category::orderBy('sort_order')
-            ->orderByDesc('created_at')
-            ->get();
+        // Cached (invalidated from Category model events, see CatalogCache)
+        // so a basic shared-hosting DB connection pool isn't hit on every
+        // app open — the 10-minute TTL is just a backstop.
+        $categories = Cache::remember(CatalogCache::CATEGORIES, now()->addMinutes(10), function () {
+            return Category::orderBy('sort_order')
+                ->orderByDesc('created_at')
+                ->get();
+        });
 
-        return ApiResponse::success($categories, 'Categories fetched successfully');
+        return ApiResponse::cached($categories, $request, 'Categories fetched successfully');
     }
 
     public function store(Request $request): JsonResponse

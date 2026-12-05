@@ -24,7 +24,12 @@ class ListProducts extends ListRecords
             Actions\CreateAction::make(),
             Actions\ImportAction::make()
                 ->importer(ProductImporter::class)
-                ->label('Bulk import via CSV'),
+                ->label('Bulk import via CSV')
+                // Filament's own default validation accepts ".csv" or
+                // ".txt" (some exports mislabel CSVs as text) — this adds a
+                // stricter extensions:csv rule on top, so only an actual
+                // .csv upload is accepted.
+                ->fileRules(['extensions:csv']),
             Actions\ExportAction::make()
                 ->label('Download all (CSV)')
                 ->exporter(ProductExporter::class)

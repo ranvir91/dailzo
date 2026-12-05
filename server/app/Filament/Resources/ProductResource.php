@@ -89,13 +89,13 @@ class ProductResource extends Resource
                             Forms\Components\TextInput::make('price')->label('MRP')->numeric()->prefix('₹')
                                 ->required()->minValue(0)->live(onBlur: true)
                                 ->helperText('Tax-inclusive MRP. Charged unless a selling price is set.'),
-                            Forms\Components\TextInput::make('purchase_price')->label('Purchase price')->numeric()->prefix('₹')
-                                ->minValue(0)
-                                ->helperText('What this costs us — never shown to the customer. Optional.'),
                             Forms\Components\TextInput::make('discounted_price')->label('Selling price')->numeric()->prefix('₹')
                                 ->required(fn (string $operation): bool => $operation === 'create')
                                 ->minValue(0)->live(onBlur: true)
                                 ->helperText('What the customer actually pays. Set the same as MRP if there\'s no discount. Required for new products.'),
+                            Forms\Components\TextInput::make('purchase_price')->label('Purchase price')->numeric()->prefix('₹')
+                                ->minValue(0)
+                                ->helperText('What this costs us — never shown to the customer. Optional.'),
                             Forms\Components\TextInput::make('stock')->numeric()->integer()->default(0)->minValue(0),
                             Forms\Components\TextInput::make('reserved')->numeric()->integer()->default(0)->minValue(0),
                             Forms\Components\TextInput::make('sort_order')->numeric()->integer()->default(0)

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/product.dart';
+import '../theme/app_colors.dart';
 import '../widgets/product_tile.dart';
 
 class ProductDetailScreen extends StatefulWidget {
@@ -90,7 +91,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           const SizedBox(height: 6),
           Row(
             children: [
-              const Icon(Icons.star, size: 18, color: Color(0xFFF9A825)),
+              const Icon(Icons.star, size: 18, color: AppColors.rating),
               const SizedBox(width: 4),
               const Text('4.5', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(width: 12),
@@ -126,8 +127,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             children: [
               Text(
                 '₹${_selected.currentPrice.toStringAsFixed(0)}',
-                style:
-                    const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ink),
               ),
               if (_selected.discountPercent > 0) ...[
                 const SizedBox(width: 10),
@@ -144,13 +147,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF1565C0),
+                    color: AppColors.discountBadgeBackground,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     '${_selected.discountPercent}% OFF',
                     style: const TextStyle(
-                        color: Colors.white,
+                        color: AppColors.discountBadgeText,
                         fontWeight: FontWeight.w700,
                         fontSize: 11),
                   ),

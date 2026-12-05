@@ -1,6 +1,8 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../models/product.dart';
+import '../theme/app_colors.dart';
 
 class ProductImageCarousel extends StatefulWidget {
   const ProductImageCarousel({
@@ -37,10 +39,10 @@ class _ProductImageCarouselState extends State<ProductImageCarousel> {
                       itemCount: widget.imageUrls.length,
                       onPageChanged: (index) => setState(() => _page = index),
                       itemBuilder: (_, index) {
-                        return Image.network(
-                          widget.imageUrls[index],
+                        return CachedNetworkImage(
+                          imageUrl: widget.imageUrls[index],
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const Center(
+                          errorWidget: (_, __, ___) => const Center(
                             child: Icon(Icons.image_not_supported_outlined,
                                 size: 34),
                           ),
@@ -103,42 +105,15 @@ class ProductTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Stack(
-                children: [
-                  ProductImageCarousel(
-                    imageUrls: product.imageUrls,
-                    height: 110,
-                    borderRadius: 10,
-                  ),
-                  if (product.discountPercent > 0)
-                    Positioned(
-                      top: 6,
-                      left: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1565C0),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          '${product.discountPercent}%\nOFF',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 9,
-                            height: 1.05,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+              ProductImageCarousel(
+                imageUrls: product.imageUrls,
+                height: 92,
+                borderRadius: 10,
               ),
-              const SizedBox(height: 7),
+              const SizedBox(height: 5),
               const Row(
                 children: [
-                  Icon(Icons.star, size: 14, color: Color(0xFFF9A825)),
+                  Icon(Icons.star, size: 14, color: AppColors.rating),
                   SizedBox(width: 2),
                   Text('4.5',
                       style:
@@ -148,10 +123,10 @@ class ProductTile extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 product.name,
-                maxLines: 2,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style:
-                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                    const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
               ),
               const Spacer(),
               Row(
@@ -165,16 +140,40 @@ class ProductTile extends StatelessWidget {
                         Text(
                           '₹${product.currentPrice.toStringAsFixed(0)}',
                           style: const TextStyle(
-                              fontWeight: FontWeight.w800, fontSize: 18),
+                              fontWeight: FontWeight.w800,
+                              fontSize: 18,
+                              color: AppColors.ink),
                         ),
                         if (product.discountPercent > 0)
-                          Text(
-                            '₹${product.originalPrice.toStringAsFixed(0)}',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.grey.shade600,
-                              decoration: TextDecoration.lineThrough,
-                            ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '₹${product.originalPrice.toStringAsFixed(0)}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey.shade600,
+                                  decoration: TextDecoration.lineThrough,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 4, vertical: 1.5),
+                                decoration: BoxDecoration(
+                                  color: AppColors.discountBadgeBackground,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  '${product.discountPercent}% OFF',
+                                  style: const TextStyle(
+                                    color: AppColors.discountBadgeText,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 9,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                       ],
                     ),
