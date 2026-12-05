@@ -1,7 +1,7 @@
 name: dailzo_mobile
 description: Flutter customer app for the Dailzu quick-commerce experience.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.0+2
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -11,6 +11,7 @@ dependencies:
     sdk: flutter
   http: ^1.6.0
   shared_preferences: ^2.5.3
+  cached_network_image: ^3.4.1
   speech_to_text: ^7.0.0
   path_provider: ^2.1.4
   open_filex: ^4.5.0

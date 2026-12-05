@@ -1,4 +1,4 @@
-package com.etradebharat.dailzo_partner
+package com.dailzu.app
 
 import io.flutter.embedding.android.FlutterActivity
 

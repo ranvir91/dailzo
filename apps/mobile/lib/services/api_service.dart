@@ -14,6 +14,7 @@ import '../models/order.dart';
 import '../models/product.dart';
 import '../models/serviceable_pincode.dart';
 import '../models/user_profile.dart';
+import 'catalog_cache.dart';
 import 'session_store.dart';
 
 /// Thrown for every error this service raises (bad responses, missing
@@ -210,25 +211,103 @@ class ApiService {
   }
 
   Future<List<Category>> fetchCategories() async {
-    final json = await _request(method: 'GET', path: '/categories');
-    final data = json['data'];
-    if (data is! List) return const [];
-    final categories = data
+    final body = await _fetchCachedBody(
+      path: '/categories',
+      readCache: CatalogCache.readCategories,
+      saveCache: CatalogCache.saveCategories,
+    );
+    return _parseCategoriesBody(body);
+  }
+
+  Future<List<Product>> fetchProducts() async {
+    final body = await _fetchCachedBody(
+      path: '/products',
+      readCache: CatalogCache.readProducts,
+      saveCache: CatalogCache.saveProducts,
+    );
+    return _parseProductsBody(body);
+  }
+
+  /// Disk-only (no network) read of the last cached catalog, so the home
+  /// screen can render instantly on launch before [fetchCategories]'s
+  /// network round trip even starts. Null if nothing's cached yet (e.g. the
+  /// very first launch) — callers should fall back to the normal
+  /// loading-spinner flow in that case.
+  Future<List<Category>?> readCachedCategories() async {
+    final cached = await CatalogCache.readCategories();
+    if (cached == null) return null;
+    return _parseCategoriesBody(cached.json);
+  }
+
+  Future<List<Product>?> readCachedProducts() async {
+    final cached = await CatalogCache.readProducts();
+    if (cached == null) return null;
+    return _parseProductsBody(cached.json);
+  }
+
+  List<Category> _parseCategoriesBody(String body) {
+    final categories = _decodeDataList(body)
         .whereType<Map<String, dynamic>>()
         .map(Category.fromJson)
         .toList();
     return _stableSortBySortOrder(categories, (c) => c.sortOrder);
   }
 
-  Future<List<Product>> fetchProducts() async {
-    final json = await _request(method: 'GET', path: '/products');
-    final data = json['data'];
-    if (data is! List) return const [];
-    final products = data
+  List<Product> _parseProductsBody(String body) {
+    final products = _decodeDataList(body)
         .whereType<Map<String, dynamic>>()
         .map(Product.fromJson)
         .toList();
     return _stableSortBySortOrder(products, (p) => p.sortOrder);
+  }
+
+  List<dynamic> _decodeDataList(String body) {
+    final decoded = jsonDecode(body);
+    if (decoded is! Map<String, dynamic>) return const [];
+    final data = decoded['data'];
+    return data is List ? data : const [];
+  }
+
+  /// Fetches a cache-backed list endpoint (/categories, /products) with
+  /// conditional-GET support: sends the previously-cached ETag as
+  /// If-None-Match, and on a 304 (server says it's unchanged) reuses the
+  /// cached body instead of re-downloading and re-parsing it — the common
+  /// case once the catalog has stabilized, and much cheaper for a basic
+  /// shared-hosting backend than a full response every time. Also falls
+  /// back to the cached body if the request fails outright (e.g. offline),
+  /// so a transient network blip doesn't blank out an already-working
+  /// catalog.
+  Future<String> _fetchCachedBody({
+    required String path,
+    required Future<CachedResponse?> Function() readCache,
+    required Future<void> Function(String json, String? etag) saveCache,
+  }) async {
+    final cached = await readCache();
+
+    final uri = Uri.parse('${AppEnv.baseUrl}$path');
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    if (cached?.etag != null) {
+      headers['If-None-Match'] = cached!.etag!;
+    }
+
+    http.Response response;
+    try {
+      response = await _client.get(uri, headers: headers);
+    } catch (_) {
+      if (cached != null) return cached.json;
+      rethrow;
+    }
+
+    if (response.statusCode == 304 && cached != null) {
+      return cached.json;
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      if (cached != null) return cached.json;
+      throw ApiException('Request failed for $path (${response.statusCode}).');
+    }
+
+    await saveCache(response.body, response.headers['etag']);
+    return response.body;
   }
 
   /// Fetches a single product by id. Unlike [fetchProducts] (the catalog

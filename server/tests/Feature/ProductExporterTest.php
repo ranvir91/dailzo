@@ -59,6 +59,7 @@ class ProductExporterTest extends TestCase
             'name' => 'Mobile Charger',
             'price' => 1200,
             'discounted_price' => 999,
+            'purchase_price' => 800,
             'stock' => 50,
             'is_active' => true,
             'unit' => 'PCS',
@@ -71,7 +72,7 @@ class ProductExporterTest extends TestCase
         $row = ($this->makeExporter())($product);
 
         $this->assertSame([
-            (string) $product->id, 'CHG-001', 'Mobile Charger', '1200.00', '999.00', '50', '1', 'PCS', 'IC-9', '8504', null, null, 'groceries', 'Acme',
+            (string) $product->id, 'CHG-001', 'Mobile Charger', '1200.00', '999.00', '800.00', '50', '1', 'PCS', 'IC-9', '8504', null, null, 'groceries', 'Acme',
         ], $row);
     }
 

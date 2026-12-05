@@ -24,6 +24,7 @@ class ProductExporter extends Exporter
             ExportColumn::make('name')->label('name'),
             ExportColumn::make('price')->label('price'),
             ExportColumn::make('discounted_price')->label('discounted_price'),
+            ExportColumn::make('purchase_price')->label('purchase_price'),
             ExportColumn::make('stock')->label('stock'),
             ExportColumn::make('is_active')->label('is_active')
                 ->formatStateUsing(fn (?bool $state): string => $state ? '1' : '0'),

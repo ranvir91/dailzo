@@ -78,6 +78,13 @@ class ProductImporter extends Importer
                 ->ignoreBlankState()
                 ->rules(fn ($record) => [$record?->exists ? 'nullable' : 'required', 'numeric', 'min:0'])
                 ->example(999),
+            ImportColumn::make('purchase_price')
+                ->label('Purchase price')
+                ->numeric()
+                ->ignoreBlankState()
+                ->rules(['nullable', 'numeric', 'min:0'])
+                ->example(800)
+                ->helperText('Optional — your cost price, not shown to customers.'),
             ImportColumn::make('stock')
                 ->integer()
                 ->ignoreBlankState()
