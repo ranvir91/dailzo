@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../models/order.dart';
@@ -190,10 +191,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                             .surfaceContainerHighest,
                         child: item.imageUrl.isEmpty
                             ? const Icon(Icons.shopping_bag_outlined, size: 18)
-                            : Image.network(
-                                item.imageUrl,
+                            : CachedNetworkImage(
+                                imageUrl: item.imageUrl,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Icon(
+                                errorWidget: (_, __, ___) => const Icon(
                                     Icons.shopping_bag_outlined,
                                     size: 18),
                               ),

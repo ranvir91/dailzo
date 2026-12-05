@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../models/cart.dart';
@@ -115,10 +116,10 @@ class CartScreen extends StatelessWidget {
                                     .surfaceContainerHighest,
                                 child: imageUrl.isEmpty
                                     ? const Icon(Icons.image_outlined, size: 18)
-                                    : Image.network(
-                                        imageUrl,
+                                    : CachedNetworkImage(
+                                        imageUrl: imageUrl,
                                         fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) =>
+                                        errorWidget: (_, __, ___) =>
                                             const Icon(Icons.image_outlined,
                                                 size: 18),
                                       ),

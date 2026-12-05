@@ -38,7 +38,7 @@ class TaggedProductsScreen extends StatelessWidget {
                 crossAxisCount: 2,
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                childAspectRatio: 0.69,
+                childAspectRatio: 0.78,
               ),
               itemBuilder: (_, index) {
                 final product = products[index];

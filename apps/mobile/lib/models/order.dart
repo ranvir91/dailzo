@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../config/app_env.dart';
+import '../theme/app_colors.dart';
 
 class Order {
   Order({
@@ -32,15 +33,15 @@ class Order {
   Color get statusColor {
     final normalized = status.toLowerCase();
     if (normalized.contains('delivered') || normalized.contains('complete')) {
-      return const Color(0xFF2E7D32);
+      return AppColors.orderStatusDelivered;
     }
     if (normalized.contains('out') || normalized.contains('on the way') || normalized.contains('ship')) {
-      return const Color(0xFFF9A825);
+      return AppColors.orderStatusOutForDelivery;
     }
     if (normalized.contains('packed') || normalized.contains('preparing') || normalized.contains('process')) {
-      return const Color(0xFFFFA000);
+      return AppColors.orderStatusProcessing;
     }
-    return const Color(0xFFC62828);
+    return AppColors.orderStatusDefault;
   }
 
   String get shortSummary {

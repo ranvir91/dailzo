@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CatalogCache;
 use App\Support\ImageBackground;
 use App\Support\SerializesToCamelCase;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,11 @@ class Product extends Model
 
     protected static function booted(): void
     {
+        // Keeps the cached /products list (see ProductController::index,
+        // CatalogCache) from serving stale data past this save/delete.
+        static::saved(fn () => CatalogCache::forgetProducts());
+        static::deleted(fn () => CatalogCache::forgetProducts());
+
         // Deleting a product here is a soft delete (see ProductResource),
         // and there's no restore/force-delete action exposed in Atlas, so a
         // deleted product's images are just dead weight from then on — this

@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -26,6 +27,8 @@ import 'screens/tagged_products_screen.dart';
 import 'services/api_service.dart';
 import 'services/crash_reporter.dart';
 import 'services/freebie_pricing.dart';
+import 'theme/app_colors.dart';
+import 'theme/app_theme.dart';
 import 'widgets/freebie_unlocked_sheet.dart';
 import 'widgets/product_tile.dart';
 
@@ -74,18 +77,10 @@ class _DailzoAppState extends State<DailzoApp> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF2E7D32),
-      primary: const Color(0xFF2E7D32),
-      secondary: const Color(0xFFC62828),
-      tertiary: const Color(0xFFF9A825),
-      brightness: Brightness.light,
-    );
-
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Dailzu',
-      theme: ThemeData(useMaterial3: true, colorScheme: colorScheme),
+      theme: AppTheme.theme,
       // No login gate here: browsing is open to everyone. HomeScreen itself
       // prompts login only for the actions that actually need an account
       // (cart, checkout, orders, profile).
@@ -212,10 +207,27 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadData() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    // Render the last-known catalog immediately, before the network round
+    // trip below even starts, instead of a blank spinner on every app open
+    // (see ApiService.readCachedCategories/readCachedProducts). The real
+    // fetch below still runs in the background to pick up any changes.
+    final cachedCategories = await ApiService.instance.readCachedCategories();
+    final cachedProducts = await ApiService.instance.readCachedProducts();
+    final hasCachedCatalog = cachedCategories != null && cachedProducts != null;
+    if (!mounted) return;
+    if (hasCachedCatalog) {
+      setState(() {
+        _categories = cachedCategories;
+        _products = cachedProducts;
+        _loading = false;
+        _error = null;
+      });
+    } else {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       // Categories/products/coupons/pincodes/settings are public and always
       // loaded so guests can browse freely. Cart/addresses/orders/profile
@@ -270,7 +282,12 @@ class _HomeScreenState extends State<HomeScreen> {
       await _resolveMissingCartProducts();
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = error.toString());
+      // A cached catalog is already on screen — a background refresh
+      // failure (e.g. offline) shouldn't blank it out behind an error page;
+      // only surface the error when there was nothing to show yet.
+      if (!hasCachedCatalog) {
+        setState(() => _error = error.toString());
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -615,7 +632,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Image.asset('assets/branding/Dailzu_logo.png',
-                      width: 84, height: 30, fit: BoxFit.contain),
+                      width: 70, height: 34, fit: BoxFit.contain),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -629,10 +646,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.location_on_outlined,
-                                    size: 15,
-                                    color:
-                                        Theme.of(context).colorScheme.primary),
+                                const Icon(Icons.location_on_outlined,
+                                    size: 15, color: AppColors.primary),
                                 const SizedBox(width: 2),
                                 Flexible(
                                   child: Text(
@@ -642,10 +657,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                         fontSize: 13,
-                                        fontWeight: FontWeight.w700),
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.ink),
                                   ),
                                 ),
-                                const Icon(Icons.keyboard_arrow_down, size: 16),
+                                const Icon(Icons.keyboard_arrow_down,
+                                    size: 16, color: AppColors.ink),
                               ],
                             ),
                           ),
@@ -664,7 +681,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: Badge.count(
                       count: _cartItemCount,
                       isLabelVisible: _cartItemCount > 0,
-                      child: const Icon(Icons.shopping_cart_outlined, size: 21),
+                      backgroundColor: AppColors.primary,
+                      child: const Icon(Icons.shopping_cart_outlined,
+                          size: 21, color: AppColors.ink),
                     ),
                   ),
                   Padding(
@@ -863,12 +882,12 @@ class _HomeScreenState extends State<HomeScreen> {
       return Icon(_iconForCategory(category.name), size: size, color: color);
     }
     return ClipOval(
-      child: Image.network(
-        category.iconUrl,
+      child: CachedNetworkImage(
+        imageUrl: category.iconUrl,
         width: size,
         height: size,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) =>
+        errorWidget: (_, __, ___) =>
             Icon(_iconForCategory(category.name), size: size, color: color),
       ),
     );
@@ -880,7 +899,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ..._categories
     ];
     return SizedBox(
-      height: 72,
+      height: 88,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: categories.length,
@@ -894,16 +913,16 @@ class _HomeScreenState extends State<HomeScreen> {
           return GestureDetector(
             onTap: () => setState(() => _selectedCategoryId = category.id),
             child: SizedBox(
-              width: 48,
+              width: 60,
               child: Column(
                 children: [
                   CircleAvatar(
-                    radius: 15,
+                    radius: 22,
                     backgroundColor: selected
                         ? Theme.of(context).colorScheme.primaryContainer
                         : Theme.of(context).colorScheme.surfaceContainerHighest,
                     child: _buildCategoryVisual(category,
-                        size: category.iconUrl.isEmpty ? 15 : 30, color: color),
+                        size: category.iconUrl.isEmpty ? 22 : 42, color: color),
                   ),
                   const SizedBox(height: 5),
                   Text(
@@ -948,10 +967,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     fit: StackFit.expand,
                     children: [
                       if (offer.imageUrl.isNotEmpty)
-                        Image.network(
-                          offer.imageUrl,
+                        CachedNetworkImage(
+                          imageUrl: offer.imageUrl,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                          errorWidget: (_, __, ___) => const SizedBox.shrink(),
                         ),
                       Positioned(
                         left: 0,
@@ -1050,7 +1069,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisCount: 2,
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                childAspectRatio: 0.69,
+                childAspectRatio: 0.78,
               ),
               itemBuilder: (_, index) {
                 final product = products[index];
@@ -1146,10 +1165,26 @@ class _HomeScreenState extends State<HomeScreen> {
       data: Theme.of(context).copyWith(
         navigationBarTheme: NavigationBarThemeData(
           height: 56,
+          // Flat active/inactive color change, no pill behind the icon —
+          // matches the rest of the app's "primary = orange" CTA color.
+          indicatorColor: Colors.transparent,
           iconTheme: WidgetStateProperty.resolveWith<IconThemeData>(
-              (_) => const IconThemeData(size: 16)),
+              (states) => IconThemeData(
+                    size: 16,
+                    color: states.contains(WidgetState.selected)
+                        ? AppColors.primary
+                        : Colors.grey.shade500,
+                  )),
           labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>(
-              (_) => const TextStyle(fontSize: 10)),
+              (states) => TextStyle(
+                    fontSize: 10,
+                    fontWeight: states.contains(WidgetState.selected)
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: states.contains(WidgetState.selected)
+                        ? AppColors.primary
+                        : Colors.grey.shade500,
+                  )),
         ),
       ),
       child: NavigationBar(
