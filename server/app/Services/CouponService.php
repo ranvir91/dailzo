@@ -154,6 +154,13 @@ class CouponService
             $fail('You have already used this coupon the maximum number of times');
         }
 
+        // Set only for coupons auto-issued to one specific user (e.g. the
+        // acquisition-milestone cashback reward) — closes off the code
+        // being redeemed by anyone else who happens to see it.
+        if ($coupon->issued_to_user_id && $coupon->issued_to_user_id !== $user->id) {
+            $fail('This coupon was issued to a different account');
+        }
+
         $discount = $coupon->type === 'PERCENTAGE'
             ? $subtotal * ((float) $coupon->discount / 100)
             : (float) $coupon->discount;

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../config/app_env.dart';
+import '../models/acquisition_status.dart';
 import '../models/address.dart';
 import '../models/auth_session.dart';
 import '../models/cart.dart';
@@ -11,6 +12,7 @@ import '../models/category.dart';
 import '../models/coupon.dart';
 import '../models/offer.dart';
 import '../models/order.dart';
+import '../models/order_tracking.dart';
 import '../models/product.dart';
 import '../models/serviceable_pincode.dart';
 import '../models/user_profile.dart';
@@ -436,6 +438,15 @@ class ApiService {
     return Order.fromJson(data);
   }
 
+  Future<OrderTracking> fetchOrderTracking(String id) async {
+    final json = await _request(method: 'GET', path: '/orders/$id/tracking');
+    final data = json['data'];
+    if (data is! Map<String, dynamic>) {
+      throw ApiException('Tracking unavailable for $id.');
+    }
+    return OrderTracking.fromJson(data);
+  }
+
   /// Returns the raw PDF bytes for an order's invoice. Unlike `_request`,
   /// a successful response here is `application/pdf`, not JSON — only the
   /// failure path (e.g. "Order not found") comes back as the usual JSON
@@ -474,6 +485,31 @@ class ApiService {
     final data = json['data'];
     if (data is! List) return const [];
     return data.whereType<Map<String, dynamic>>().map(Coupon.fromJson).toList();
+  }
+
+  /// Null when the customer is outside the acquisition window (or anything
+  /// goes wrong) — callers should treat that the same as "nothing to show",
+  /// not as an error.
+  Future<AcquisitionStatus?> fetchAcquisitionStatus() async {
+    try {
+      final json = await _request(
+          method: 'GET', path: '/acquisition/status', authRequired: true);
+      final data = json['data'];
+      if (data is Map<String, dynamic>) {
+        return AcquisitionStatus.fromJson(data);
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> revealAcquisitionReward(String id) async {
+    await _request(
+      method: 'POST',
+      path: '/acquisition/rewards/$id/reveal',
+      authRequired: true,
+    );
   }
 
   Future<List<Offer>> fetchOffers() async {

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/cart.dart';
 import '../models/product.dart';
 import '../services/freebie_pricing.dart';
+import '../widgets/image_placeholder.dart';
 
 class CartScreen extends StatelessWidget {
   const CartScreen({
@@ -119,6 +120,8 @@ class CartScreen extends StatelessWidget {
                                     : CachedNetworkImage(
                                         imageUrl: imageUrl,
                                         fit: BoxFit.cover,
+                                        placeholder: (_, __) =>
+                                            const ShimmerImagePlaceholder(size: 14),
                                         errorWidget: (_, __, ___) =>
                                             const Icon(Icons.image_outlined,
                                                 size: 18),

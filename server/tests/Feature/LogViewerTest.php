@@ -36,6 +36,19 @@ class LogViewerTest extends TestCase
             ->assertUnauthorized();
     }
 
+    public function test_it_authorizes_via_redirect_http_authorization_when_the_host_only_exposes_that(): void
+    {
+        // Some shared-hosting setups (seen on GoDaddy cPanel) only forward
+        // the Authorization header as REDIRECT_HTTP_AUTHORIZATION after an
+        // internal mod_rewrite redirect, which Symfony's getUser()/
+        // getPassword() never reads — this is the fallback for that case.
+        config(['logging.viewer.username' => 'tester', 'logging.viewer.password' => 'secret']);
+
+        $this->withServerVariables([
+            'REDIRECT_HTTP_AUTHORIZATION' => 'Basic '.base64_encode('tester:secret'),
+        ])->get('/logs')->assertOk();
+    }
+
     public function test_correct_credentials_show_the_requested_log_tail(): void
     {
         config(['logging.viewer.username' => 'tester', 'logging.viewer.password' => 'secret']);

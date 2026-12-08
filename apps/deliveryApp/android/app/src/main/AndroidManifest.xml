@@ -6,6 +6,13 @@
          release APK has no network access at all. -->
     <uses-permission android:name="android.permission.INTERNET"/>
 
+    <!-- Sent while an order is OUT_FOR_DELIVERY so the customer app can show
+         the partner's live location on the "Track order" map (see
+         OrderDetailScreen's periodic Geolocator pings). Foreground-only for
+         now — no background location mode is requested. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+
     <application
         android:label="Dailzu Partner"
         android:name="${applicationName}"

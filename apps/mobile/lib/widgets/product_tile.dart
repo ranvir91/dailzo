@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/product.dart';
 import '../theme/app_colors.dart';
+import 'image_placeholder.dart';
 
 class ProductImageCarousel extends StatefulWidget {
   const ProductImageCarousel({
@@ -42,6 +43,7 @@ class _ProductImageCarouselState extends State<ProductImageCarousel> {
                         return CachedNetworkImage(
                           imageUrl: widget.imageUrls[index],
                           fit: BoxFit.cover,
+                          placeholder: (_, __) => const ShimmerImagePlaceholder(),
                           errorWidget: (_, __, ___) => const Center(
                             child: Icon(Icons.image_not_supported_outlined,
                                 size: 34),

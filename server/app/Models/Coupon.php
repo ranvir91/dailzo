@@ -17,6 +17,7 @@ class Coupon extends Model
 
     protected $fillable = [
         'code',
+        'issued_to_user_id',
         'description',
         'type',
         'discount',

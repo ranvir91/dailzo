@@ -101,6 +101,22 @@ class ApiService {
     return PartnerOrder.fromJson(data);
   }
 
+  /// Best-effort ping sent periodically while an order is out for delivery
+  /// — see OrderDetailScreen's location timer. Callers are expected to
+  /// swallow failures themselves; this never retries.
+  Future<void> sendLocation({
+    required String orderId,
+    required double lat,
+    required double lng,
+  }) async {
+    await _request(
+      method: 'POST',
+      path: '/partner/orders/$orderId/location',
+      body: {'latitude': lat, 'longitude': lng},
+      authRequired: true,
+    );
+  }
+
   Future<OrderComment> addComment({
     required String orderId,
     required String comment,

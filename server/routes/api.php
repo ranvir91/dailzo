@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AcquisitionController;
 use App\Http\Controllers\Api\V1\AddressController;
 use App\Http\Controllers\Api\V1\AdminController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -91,7 +92,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('orders', [OrderController::class, 'index']);
     Route::get('orders/{id}', [OrderController::class, 'show']);
     Route::get('orders/{id}/invoice', [OrderController::class, 'invoice']);
+    Route::get('orders/{id}/tracking', [OrderController::class, 'tracking']);
     Route::post('orders/{id}/cancel', [OrderController::class, 'cancel']);
+
+    Route::get('acquisition/status', [AcquisitionController::class, 'status']);
+    Route::post('acquisition/rewards/{id}/reveal', [AcquisitionController::class, 'reveal']);
 });
 
 // --- Admin --------------------------------------------------------------
@@ -154,6 +159,7 @@ Route::prefix('partner')->group(function () {
     Route::middleware(['auth:sanctum', 'partner'])->group(function () {
         Route::get('orders', [PartnerOrderController::class, 'index']);
         Route::patch('orders/{orderId}/status', [PartnerOrderController::class, 'updateStatus']);
+        Route::post('orders/{orderId}/location', [PartnerOrderController::class, 'updateLocation']);
         Route::post('orders/{orderId}/comments', [PartnerOrderController::class, 'addComment']);
         Route::post('orders/{orderId}/reassign', [PartnerOrderController::class, 'reassign']);
         Route::get('search', [PartnerSearchController::class, 'search']);

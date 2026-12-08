@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../models/order.dart';
 import '../services/api_service.dart';
 import '../utils/invoice_downloader.dart';
+import '../widgets/image_placeholder.dart';
+import 'order_tracking_screen.dart';
 
 class OrderDetailScreen extends StatefulWidget {
   const OrderDetailScreen({super.key, required this.orderId});
@@ -37,6 +39,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     } finally {
       if (mounted) setState(() => _downloadingInvoice = false);
     }
+  }
+
+  bool _canTrack(Order order) {
+    final status = order.status.toLowerCase();
+    return status.contains('out') ||
+        status.contains('on the way') ||
+        status.contains('ship');
   }
 
   List<Widget> _buildProgressSteps(Order order) {
@@ -152,6 +161,21 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: order.statusColor)),
+                if (_canTrack(order)) ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => OrderTrackingScreen(orderId: order.id),
+                        ),
+                      ),
+                      icon: const Icon(Icons.map_outlined),
+                      label: const Text('Track order'),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -194,6 +218,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                             : CachedNetworkImage(
                                 imageUrl: item.imageUrl,
                                 fit: BoxFit.cover,
+                                placeholder: (_, __) =>
+                                    const ShimmerImagePlaceholder(size: 14),
                                 errorWidget: (_, __, ___) => const Icon(
                                     Icons.shopping_bag_outlined,
                                     size: 18),
