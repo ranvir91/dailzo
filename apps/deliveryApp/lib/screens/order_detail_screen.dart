@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../models/partner_order.dart';
 import '../services/api_service.dart';
@@ -14,13 +17,63 @@ class OrderDetailScreen extends StatefulWidget {
 }
 
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
+  static const _locationPingInterval = Duration(seconds: 15);
+
   late PartnerOrder _order;
   bool _busy = false;
+  Timer? _locationTimer;
 
   @override
   void initState() {
     super.initState();
     _order = widget.order;
+    _syncLocationTimer();
+  }
+
+  @override
+  void dispose() {
+    _locationTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Starts the periodic location ping while this order is out for
+  /// delivery, cancels it otherwise. Foreground-only — pings stop the
+  /// moment this screen isn't the active one, since there's no background
+  /// location mode requested (see AndroidManifest.xml).
+  void _syncLocationTimer() {
+    final shouldSend = _order.deliveryStatus == 'OUT_FOR_DELIVERY';
+    if (shouldSend && _locationTimer == null) {
+      _locationTimer = Timer.periodic(_locationPingInterval, (_) => _sendLocationPing());
+      _sendLocationPing();
+    } else if (!shouldSend) {
+      _locationTimer?.cancel();
+      _locationTimer = null;
+    }
+  }
+
+  /// Best-effort: a denied permission, disabled GPS, or a failed request
+  /// must never surface an error or block the delivery flow the partner is
+  /// actually trying to complete, so every failure here is swallowed.
+  Future<void> _sendLocationPing() async {
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition();
+      await ApiService.instance.sendLocation(
+        orderId: _order.id,
+        lat: position.latitude,
+        lng: position.longitude,
+      );
+    } catch (_) {
+      // Swallowed on purpose — see doc comment above.
+    }
   }
 
   Future<void> _showDeliveryOtpDialog(String otp) async {
@@ -79,6 +132,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       );
       if (!mounted) return;
       setState(() => _order = updated);
+      _syncLocationTimer();
       if (updated.deliveryOtp != null && updated.deliveryOtp!.isNotEmpty) {
         await _showDeliveryOtpDialog(updated.deliveryOtp!);
       } else {
@@ -119,6 +173,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       );
       if (!mounted) return;
       setState(() => _order = updated);
+      _syncLocationTimer();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Order marked complete.')),
       );

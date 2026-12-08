@@ -104,4 +104,9 @@ class Order extends Model
     {
         return $this->hasMany(AppNotification::class);
     }
+
+    public function milestoneReward()
+    {
+        return $this->hasOne(UserMilestoneReward::class);
+    }
 }

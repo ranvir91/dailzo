@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import 'models/acquisition_status.dart';
 import 'models/address.dart';
 import 'models/cart.dart';
 import 'models/category.dart';
@@ -23,13 +24,16 @@ import 'screens/order_detail_screen.dart';
 import 'screens/orders_screen.dart';
 import 'screens/product_detail_screen.dart';
 import 'screens/profile_screen.dart';
+import 'screens/reward_reveal_screen.dart';
 import 'screens/tagged_products_screen.dart';
 import 'services/api_service.dart';
 import 'services/crash_reporter.dart';
 import 'services/freebie_pricing.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
+import 'widgets/acquisition_banner.dart';
 import 'widgets/freebie_unlocked_sheet.dart';
+import 'widgets/image_placeholder.dart';
 import 'widgets/product_tile.dart';
 
 void main() {
@@ -142,6 +146,11 @@ class _HomeScreenState extends State<HomeScreen> {
   double _minOrderValue = 0;
   double _deliveryCharges = 0;
   int _maxFreebieQuantityPerOrder = 1;
+  AcquisitionStatus? _acquisitionStatus;
+  // Guards against pushing a second RewardRevealScreen on top of one
+  // already open across repeated _loadData() calls (e.g. pull-to-refresh)
+  // — mirrors _freebieSheetOpen above.
+  bool _rewardRevealOpen = false;
 
   @override
   void initState() {
@@ -251,6 +260,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ApiService.instance.fetchServiceablePincodes(),
         ApiService.instance.fetchStoreSettings(),
         ApiService.instance.fetchOffers(),
+        authenticated
+            ? ApiService.instance.fetchAcquisitionStatus()
+            : Future.value(null),
       ]);
       if (!mounted) return;
       final pincodes = results[7] as List<ServiceablePincode>;
@@ -270,6 +282,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _profile = results[6] as UserProfile?;
         _serviceablePincodes = pincodes;
         _offers = results[9] as List<Offer>;
+        _acquisitionStatus = results[10] as AcquisitionStatus?;
         _minOrderValueEnabled = storeSettings.minOrderValueEnabled;
         _minOrderValue = storeSettings.minOrderValue;
         _deliveryCharges = storeSettings.deliveryCharges;
@@ -279,6 +292,7 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       });
       _checkFreebieUnlocks();
+      _checkAcquisitionReward();
       await _resolveMissingCartProducts();
     } catch (error) {
       if (!mounted) return;
@@ -337,6 +351,24 @@ class _HomeScreenState extends State<HomeScreen> {
       alreadyInCartCount: freebieUnitsInCart,
       onAddToCart: _addToCart,
     ).whenComplete(() => _freebieSheetOpen = false);
+  }
+
+  /// Pushes the scratch-card reveal screen once a milestone reward is
+  /// waiting and hasn't been revealed yet (see AcquisitionStatus — fully
+  /// derived server-side). Guarded the same way _checkFreebieUnlocks()
+  /// guards its sheet, so repeated _loadData() calls (pull-to-refresh)
+  /// can't stack a second screen on top of one already open. Dismissing
+  /// without tapping the card leaves the reward unrevealed, so it's offered
+  /// again on the next load — only a real reveal tap marks it seen.
+  void _checkAcquisitionReward() {
+    if (_rewardRevealOpen) return;
+    final reward = _acquisitionStatus?.unrevealedReward;
+    if (reward == null) return;
+
+    _rewardRevealOpen = true;
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => RewardRevealScreen(reward: reward)))
+        .whenComplete(() => _rewardRevealOpen = false);
   }
 
   Future<void> _refreshCart() async {
@@ -970,6 +1002,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         CachedNetworkImage(
                           imageUrl: offer.imageUrl,
                           fit: BoxFit.cover,
+                          placeholder: (_, __) => const ShimmerImagePlaceholder(),
                           errorWidget: (_, __, ___) => const SizedBox.shrink(),
                         ),
                       Positioned(
@@ -1042,6 +1075,10 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 10),
           _buildCategoryIcons(),
+          if (_acquisitionStatus?.bannerMessage != null) ...[
+            const SizedBox(height: 10),
+            AcquisitionBanner(message: _acquisitionStatus!.bannerMessage!),
+          ],
           if (_offers.isNotEmpty) ...[
             const SizedBox(height: 10),
             _buildOffersSection(),

@@ -27,12 +27,16 @@ class DeliveryAssignment extends Model
         'delivery_partner_id',
         'status',
         'status_changed_at',
+        'current_lat',
+        'current_lng',
+        'location_updated_at',
     ];
 
     protected function casts(): array
     {
         return [
             'status_changed_at' => 'datetime',
+            'location_updated_at' => 'datetime',
         ];
     }
 
