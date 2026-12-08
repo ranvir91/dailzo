@@ -48,6 +48,11 @@ class OrderResource extends Resource
                 Infolists\Components\TextEntry::make('user.email')->label('Email')->placeholder('—'),
                 Infolists\Components\TextEntry::make('status')->badge(),
                 Infolists\Components\TextEntry::make('payment_method')->label('Payment method'),
+                Infolists\Components\TextEntry::make('milestoneReward.goodie.name')
+                    ->label('Pack-in gift')
+                    ->placeholder('—')
+                    ->badge()
+                    ->color('success'),
                 Infolists\Components\TextEntry::make('activeAssignment.deliveryPartner.name')->label('Delivery partner')->placeholder('Unassigned'),
                 Infolists\Components\TextEntry::make('created_at')->label('Placed on')->dateTime(),
                 Infolists\Components\TextEntry::make('updated_at')->label('Last updated')->dateTime(),

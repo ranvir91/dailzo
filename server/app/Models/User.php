@@ -93,4 +93,9 @@ class User extends Authenticatable implements FilamentUser
     {
         return $this->hasMany(AppNotification::class);
     }
+
+    public function milestoneRewards()
+    {
+        return $this->hasMany(UserMilestoneReward::class);
+    }
 }

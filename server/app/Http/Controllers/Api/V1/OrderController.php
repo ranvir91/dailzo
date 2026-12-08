@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\DeliveryAssignment;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\StoreSetting;
+use App\Services\AcquisitionService;
 use App\Services\CouponService;
 use App\Services\InvoiceService;
 use App\Services\SmsService;
@@ -24,6 +26,7 @@ class OrderController extends Controller
         private readonly CouponService $coupons,
         private readonly InvoiceService $invoices,
         private readonly SmsService $sms,
+        private readonly AcquisitionService $acquisition,
     ) {}
 
     public function store(Request $request): JsonResponse
@@ -116,6 +119,8 @@ class OrderController extends Controller
             ]);
         }
 
+        $this->acquisition->assignGoodieForPacking($order);
+
         return ApiResponse::success($order->load(self::WITH), 'Order created successfully');
     }
 
@@ -138,6 +143,36 @@ class OrderController extends Controller
             $order,
             $order ? 'Order fetched successfully' : 'Order not found',
         );
+    }
+
+    /**
+     * Polled by the customer app's "Track order" screen. trackingEnabled is
+     * the single source of truth the client needs — folds in the
+     * StoreSetting kill switch and the delivery stage so the app never has
+     * to separately ask whether the feature itself is on.
+     */
+    public function tracking(Request $request, string $id): JsonResponse
+    {
+        $order = $this->find($request, $id);
+        if (! $order) {
+            return ApiResponse::success(null, 'Order not found');
+        }
+
+        $assignment = $order->activeAssignment;
+        $settings = StoreSetting::current();
+
+        $trackingEnabled = (bool) $settings->live_tracking_enabled
+            && $assignment?->status === DeliveryAssignment::STATUS_OUT_FOR_DELIVERY
+            && $assignment->current_lat !== null
+            && $assignment->current_lng !== null;
+
+        return ApiResponse::success([
+            'trackingEnabled' => $trackingEnabled,
+            'deliveryStatus' => $assignment?->status,
+            'latitude' => $trackingEnabled ? (float) $assignment->current_lat : null,
+            'longitude' => $trackingEnabled ? (float) $assignment->current_lng : null,
+            'updatedAt' => $trackingEnabled ? $assignment->location_updated_at?->toIso8601String() : null,
+        ], 'Tracking status fetched successfully');
     }
 
     public function cancel(Request $request, string $id): JsonResponse
@@ -170,6 +205,10 @@ class OrderController extends Controller
         }
 
         $order->update(['status' => $data['status']]);
+
+        if ($data['status'] === 'DELIVERED') {
+            $this->acquisition->onOrderDelivered($order);
+        }
 
         return ApiResponse::success($order->load(self::WITH), 'Order status updated successfully');
     }

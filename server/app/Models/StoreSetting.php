@@ -21,6 +21,16 @@ class StoreSetting extends Model
         'store_open_time' => '09:00',
         'store_close_time' => '21:00',
         'payment_methods' => ['COD', 'UPI', 'Cards'],
+        // See AcquisitionService: milestone 1/2 are goodies, milestone 3 is
+        // an auto-issued coupon for this amount.
+        'acquisition_milestone_window' => 3,
+        'acquisition_order1_min_value' => 0,
+        'acquisition_order2_deadline_days' => 14,
+        'acquisition_order3_deadline_days' => 30,
+        'acquisition_reminder_days' => [5, 10],
+        'acquisition_coupon_amount' => 150,
+        'acquisition_enabled' => true,
+        'live_tracking_enabled' => false,
     ];
 
     protected $fillable = [
@@ -34,6 +44,14 @@ class StoreSetting extends Model
         'store_open_time',
         'store_close_time',
         'payment_methods',
+        'acquisition_milestone_window',
+        'acquisition_order1_min_value',
+        'acquisition_order2_deadline_days',
+        'acquisition_order3_deadline_days',
+        'acquisition_reminder_days',
+        'acquisition_coupon_amount',
+        'acquisition_enabled',
+        'live_tracking_enabled',
         'business_name',
         'business_address',
         'business_state',
@@ -54,6 +72,14 @@ class StoreSetting extends Model
             'max_freebie_quantity_per_order' => 'integer',
             'maintenance_mode' => 'boolean',
             'payment_methods' => 'array',
+            'acquisition_milestone_window' => 'integer',
+            'acquisition_order1_min_value' => 'decimal:2',
+            'acquisition_order2_deadline_days' => 'integer',
+            'acquisition_order3_deadline_days' => 'integer',
+            'acquisition_reminder_days' => 'array',
+            'acquisition_coupon_amount' => 'decimal:2',
+            'acquisition_enabled' => 'boolean',
+            'live_tracking_enabled' => 'boolean',
         ];
     }
 

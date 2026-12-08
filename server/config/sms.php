@@ -56,6 +56,26 @@ return [
             'dlt_template_id' => env('SMS_DLT_TEMPLATE_ORDER_DELIVERED'),
         ],
 
+        'acquisition_milestone_unlocked' => [
+            'text' => 'Great news! Your surprise reward for milestone {milestone} is ready. Open the Dailzo app to reveal it.',
+            'dlt_template_id' => env('SMS_DLT_TEMPLATE_ACQUISITION_MILESTONE_UNLOCKED'),
+        ],
+
+        'acquisition_coupon_issued' => [
+            'text' => 'Congratulations! You have earned a Rs.{amount} reward. Use code {code} on your next Dailzo order.',
+            'dlt_template_id' => env('SMS_DLT_TEMPLATE_ACQUISITION_COUPON_ISSUED'),
+        ],
+
+        'acquisition_order2_reminder' => [
+            'text' => 'Your next Dailzo order unlocks a surprise gift! Order now to claim it before the offer ends.',
+            'dlt_template_id' => env('SMS_DLT_TEMPLATE_ACQUISITION_ORDER2_REMINDER'),
+        ],
+
+        'acquisition_order3_reminder' => [
+            'text' => 'Last chance! Place one more Dailzo order now to unlock your final reward.',
+            'dlt_template_id' => env('SMS_DLT_TEMPLATE_ACQUISITION_ORDER3_REMINDER'),
+        ],
+
     ],
 
 ];

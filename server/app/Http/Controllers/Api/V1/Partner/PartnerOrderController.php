@@ -7,6 +7,7 @@ use App\Models\DeliveryAssignment;
 use App\Models\DeliveryPartner;
 use App\Models\Order;
 use App\Models\OrderComment;
+use App\Services\AcquisitionService;
 use App\Services\OtpService;
 use App\Services\SmsService;
 use App\Support\ApiResponse;
@@ -23,6 +24,7 @@ class PartnerOrderController extends Controller
     public function __construct(
         private readonly OtpService $otp,
         private readonly SmsService $sms,
+        private readonly AcquisitionService $acquisition,
     ) {}
 
     /**
@@ -152,7 +154,44 @@ class PartnerOrderController extends Controller
             $this->sms->send($customerPhone, 'order_delivered', ['orderId' => $order->id]);
         }
 
+        if ($targetAssignmentStatus === DeliveryAssignment::STATUS_DELIVERED) {
+            $this->acquisition->onOrderDelivered($order);
+        }
+
         return ApiResponse::success($response, 'Order status updated successfully');
+    }
+
+    /**
+     * A frequent, best-effort ping from the partner app while an order is
+     * out for delivery — see OrderController::tracking() on the customer
+     * side. Only accepted during OUT_FOR_DELIVERY: there's nothing useful to
+     * show a customer before pickup or after delivery, and accepting it
+     * outside that window would just be stale/misleading data sitting on
+     * the assignment row.
+     */
+    public function updateLocation(Request $request, string $orderId): JsonResponse
+    {
+        $data = $request->validate([
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+
+        [$order, $assignment] = $this->findOwnedOrder($request, $orderId);
+        if (! $order) {
+            return ApiResponse::error('Order not found', ['Order not found or not assigned to you'], 404);
+        }
+
+        if ($assignment->status !== DeliveryAssignment::STATUS_OUT_FOR_DELIVERY) {
+            return ApiResponse::error('Order is not out for delivery', ['Location can only be sent while out for delivery'], 400);
+        }
+
+        $assignment->update([
+            'current_lat' => $data['latitude'],
+            'current_lng' => $data['longitude'],
+            'location_updated_at' => now(),
+        ]);
+
+        return ApiResponse::success(null, 'Location updated');
     }
 
     public function addComment(Request $request, string $orderId): JsonResponse

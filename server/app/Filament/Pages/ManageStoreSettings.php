@@ -44,6 +44,14 @@ class ManageStoreSettings extends Page implements HasForms
             'store_open_time' => $s->store_open_time,
             'store_close_time' => $s->store_close_time,
             'payment_methods' => $s->payment_methods,
+            'acquisition_milestone_window' => $s->acquisition_milestone_window,
+            'acquisition_order1_min_value' => $s->acquisition_order1_min_value,
+            'acquisition_order2_deadline_days' => $s->acquisition_order2_deadline_days,
+            'acquisition_order3_deadline_days' => $s->acquisition_order3_deadline_days,
+            'acquisition_reminder_days' => $s->acquisition_reminder_days,
+            'acquisition_coupon_amount' => $s->acquisition_coupon_amount,
+            'acquisition_enabled' => $s->acquisition_enabled,
+            'live_tracking_enabled' => $s->live_tracking_enabled,
             'business_name' => $s->business_name,
             'business_address' => $s->business_address,
             'business_state' => $s->business_state,
@@ -72,6 +80,44 @@ class ManageStoreSettings extends Page implements HasForms
                         TextInput::make('max_freebie_quantity_per_order')
                             ->label('Max freebie units per order')
                             ->numeric()->integer()->minValue(1)->default(1)->required(),
+                    ]),
+
+                Section::make('Customer acquisition & retention')
+                    ->description('The new-customer milestone mechanic: a goodie on order 1 and 2 (configured in Marketing > Acquisition Goodies), a cashback coupon on order 3. Regular promotions/coupons are unaffected.')
+                    ->schema([
+                        Toggle::make('acquisition_enabled')
+                            ->label('Enabled')
+                            ->helperText('Off switches this mechanic off immediately, store-wide, without touching any other settings.')
+                            ->columnSpanFull(),
+                        TextInput::make('acquisition_milestone_window')
+                            ->label('Milestone window (orders)')
+                            ->numeric()->integer()->minValue(1)->required()
+                            ->helperText('After a customer\'s Nth order, this mechanic stops applying to them entirely.'),
+                        TextInput::make('acquisition_order1_min_value')
+                            ->label('Order 1 minimum order value')
+                            ->numeric()->prefix('₹')->required()
+                            ->helperText('Order 1 must be at least this value to earn the welcome goodie. Set to 0 to disable.'),
+                        TextInput::make('acquisition_order2_deadline_days')
+                            ->label('Order 2 deadline (days after order 1)')
+                            ->numeric()->integer()->minValue(1)->required(),
+                        TextInput::make('acquisition_order3_deadline_days')
+                            ->label('Order 3 deadline (days after order 2)')
+                            ->numeric()->integer()->minValue(1)->required(),
+                        TextInput::make('acquisition_coupon_amount')
+                            ->label('Order 3 cashback coupon amount')
+                            ->numeric()->prefix('₹')->required(),
+                        TagsInput::make('acquisition_reminder_days')
+                            ->label('Reminder days (after order 1, if order 2 not yet placed)')
+                            ->placeholder('5, 10')
+                            ->columnSpanFull(),
+                    ])->columns(2),
+
+                Section::make('Delivery tracking')
+                    ->description('Lets customers watch their delivery partner move live on a map once an order is out for delivery.')
+                    ->schema([
+                        Toggle::make('live_tracking_enabled')
+                            ->label('Enable live rider tracking')
+                            ->helperText('When on, customers can tap "Track order" to see the delivery partner\'s live location once their order is out for delivery.'),
                     ]),
 
                 Section::make('Store')->schema([
