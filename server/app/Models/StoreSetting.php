@@ -58,6 +58,8 @@ class StoreSetting extends Model
         'acquisition_enabled',
         'live_tracking_enabled',
         'max_product_images',
+        'payment_qr_code',
+        'invoice_signature',
         'business_name',
         'business_address',
         'business_state',
