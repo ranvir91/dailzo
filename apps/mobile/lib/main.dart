@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -45,6 +46,20 @@ void main() {
     CrashReporter.report(error, stack);
     return true;
   };
+
+  // Flutter/plugin code often reports non-fatal issues via debugPrint
+  // rather than throwing (so FlutterError.onError never sees them) — those
+  // otherwise only show up in `flutter run`'s own console and never reach
+  // the server's logs. Forward the ones that look like a warning; still
+  // print everything locally exactly as before.
+  final originalDebugPrint = debugPrint;
+  debugPrint = (String? message, {int? wrapWidth}) {
+    originalDebugPrint(message, wrapWidth: wrapWidth);
+    if (message != null && message.toLowerCase().contains('warning')) {
+      CrashReporter.reportWarning(message);
+    }
+  };
+
   runApp(const DailzoApp());
 }
 
@@ -121,7 +136,22 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isListening = false;
 
   List<Category> _categories = const [];
+  // Holds only the catalog page(s) loaded so far for the *current*
+  // category/search/sort combo (see ProductController::index's pagination)
+  // — not the full catalog. Reset to page 1 whenever that combo changes;
+  // appended to as the user scrolls (see _loadProducts).
   List<Product> _products = const [];
+  static const _productsPerPage = 20;
+  int _productsPage = 1;
+  bool _productsHasMore = true;
+  bool _loadingProducts = false;
+  bool _loadingMoreProducts = false;
+  Timer? _searchDebounce;
+  final _homeScrollController = ScrollController();
+  // Every freebie-flagged product, fetched unpaginated (see
+  // ApiService.fetchFreebieProducts) — _checkFreebieUnlocks needs the full
+  // set regardless of which catalog page happens to be loaded.
+  List<Product> _freebieProducts = const [];
   // The catalog listing (_products) excludes pack-size/weight variants (see
   // ProductController::index()), but a cart item can point at one — this
   // caches whichever variant products have been looked up individually (via
@@ -159,19 +189,42 @@ class _HomeScreenState extends State<HomeScreen> {
     _speech.initialize().then((available) {
       if (mounted) setState(() => _speechAvailable = available);
     });
+    _homeScrollController.addListener(_onHomeScroll);
   }
 
   @override
   void dispose() {
     _searchController.dispose();
     _speech.stop();
+    _searchDebounce?.cancel();
+    _homeScrollController.dispose();
     super.dispose();
+  }
+
+  void _onHomeScroll() {
+    if (!_productsHasMore || _loadingMoreProducts || _loadingProducts) return;
+    if (!_homeScrollController.hasClients) return;
+    final position = _homeScrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 300) {
+      _loadProducts();
+    }
+  }
+
+  /// Debounces search-text changes (typed or voice) before re-querying the
+  /// server — avoids firing a request on every keystroke/partial speech
+  /// result (see ProductController::index's `search` param).
+  void _onSearchChanged(String value) {
+    setState(() => _searchText = value);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) _loadProducts(reset: true);
+    });
   }
 
   /// Toggles voice search: starts listening on the mic tap, or stops early
   /// on a second tap. Recognized speech replaces the search box text as the
   /// same box the user would otherwise type into, so it flows through the
-  /// existing client-side `_filteredProducts()` filtering unchanged.
+  /// same debounced `_onSearchChanged` path as typing.
   Future<void> _toggleVoiceSearch() async {
     if (_isListening) {
       await _speech.stop();
@@ -202,10 +255,8 @@ class _HomeScreenState extends State<HomeScreen> {
         _searchController.selection = TextSelection.fromPosition(
           TextPosition(offset: _searchController.text.length),
         );
-        setState(() {
-          _searchText = result.recognizedWords;
-          if (result.finalResult) _isListening = false;
-        });
+        _onSearchChanged(result.recognizedWords);
+        if (result.finalResult && mounted) setState(() => _isListening = false);
       },
       listenOptions: SpeechListenOptions(
         partialResults: true,
@@ -228,6 +279,8 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _categories = cachedCategories;
         _products = cachedProducts;
+        _productsPage = 1;
+        _productsHasMore = cachedProducts.length >= _productsPerPage;
         _loading = false;
         _error = null;
       });
@@ -245,7 +298,16 @@ class _HomeScreenState extends State<HomeScreen> {
       final authenticated = ApiService.instance.isAuthenticated;
       final results = await Future.wait<dynamic>([
         ApiService.instance.fetchCategories(),
-        ApiService.instance.fetchProducts(),
+        // Re-fetches page 1 under whatever category/search/sort is currently
+        // active (not always the unfiltered default) — this also covers
+        // pull-to-refresh, which should reset pagination back to page 1
+        // without losing the user's current filter.
+        ApiService.instance.fetchProducts(
+          category: _selectedCategoryId == 'all' ? null : _selectedCategoryId,
+          search: _searchText.trim().isEmpty ? null : _searchText.trim(),
+          sort: _sortOption.name,
+        ),
+        ApiService.instance.fetchFreebieProducts(),
         authenticated
             ? ApiService.instance.fetchCart()
             : Future.value(Cart(id: '', items: const [])),
@@ -265,24 +327,28 @@ class _HomeScreenState extends State<HomeScreen> {
             : Future.value(null),
       ]);
       if (!mounted) return;
-      final pincodes = results[7] as List<ServiceablePincode>;
-      final storeSettings = results[8] as ({
+      final pincodes = results[8] as List<ServiceablePincode>;
+      final storeSettings = results[9] as ({
         bool minOrderValueEnabled,
         double minOrderValue,
         double deliveryCharges,
         int maxFreebieQuantityPerOrder,
       });
+      final fetchedProducts = results[1] as List<Product>;
       setState(() {
         _categories = results[0] as List<Category>;
-        _products = results[1] as List<Product>;
-        _cart = results[2] as Cart;
-        _addresses = results[3] as List<Address>;
-        _coupons = results[4] as List<Coupon>;
-        _orders = results[5] as List<Order>;
-        _profile = results[6] as UserProfile?;
+        _products = fetchedProducts;
+        _productsPage = 1;
+        _productsHasMore = fetchedProducts.length >= _productsPerPage;
+        _freebieProducts = results[2] as List<Product>;
+        _cart = results[3] as Cart;
+        _addresses = results[4] as List<Address>;
+        _coupons = results[5] as List<Coupon>;
+        _orders = results[6] as List<Order>;
+        _profile = results[7] as UserProfile?;
         _serviceablePincodes = pincodes;
-        _offers = results[9] as List<Offer>;
-        _acquisitionStatus = results[10] as AcquisitionStatus?;
+        _offers = results[10] as List<Offer>;
+        _acquisitionStatus = results[11] as AcquisitionStatus?;
         _minOrderValueEnabled = storeSettings.minOrderValueEnabled;
         _minOrderValue = storeSettings.minOrderValue;
         _deliveryCharges = storeSettings.deliveryCharges;
@@ -322,8 +388,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final remainingCap = _maxFreebieQuantityPerOrder - freebieUnitsInCart;
 
     final eligibleProducts = <Product>[];
-    for (final product in _products) {
-      if (!product.isFreebie) continue;
+    for (final product in _freebieProducts) {
       final met = subtotal >= product.freebieMinOrderValue;
 
       if (!met) {
@@ -465,17 +530,44 @@ class _HomeScreenState extends State<HomeScreen> {
     await _refreshCart();
   }
 
-  List<Product> _filteredProducts() {
-    final lowerSearch = _searchText.trim().toLowerCase();
-    final filtered = _products.where((product) {
-      final categoryMatch = _selectedCategoryId == 'all' ||
-          product.categoryId == _selectedCategoryId;
-      final textMatch = lowerSearch.isEmpty ||
-          product.name.toLowerCase().contains(lowerSearch) ||
-          product.description.toLowerCase().contains(lowerSearch);
-      return categoryMatch && textMatch;
-    }).toList();
-    return sortProducts(filtered, _sortOption);
+  /// Fetches a catalog page under the current category/search/sort combo
+  /// (see ProductController::index). `reset: true` (a filter/sort change,
+  /// or pull-to-refresh via _loadData) replaces `_products` with page 1;
+  /// otherwise this is a scroll-triggered "load the next page" that appends.
+  Future<void> _loadProducts({bool reset = false}) async {
+    if (reset) {
+      setState(() {
+        _productsPage = 1;
+        _productsHasMore = true;
+        _loadingProducts = true;
+      });
+    } else {
+      if (_loadingMoreProducts || !_productsHasMore) return;
+      setState(() => _loadingMoreProducts = true);
+    }
+
+    final page = reset ? 1 : _productsPage + 1;
+    try {
+      final fetched = await ApiService.instance.fetchProducts(
+        page: page,
+        category: _selectedCategoryId == 'all' ? null : _selectedCategoryId,
+        search: _searchText.trim().isEmpty ? null : _searchText.trim(),
+        sort: _sortOption.name,
+      );
+      if (!mounted) return;
+      setState(() {
+        _products = reset ? fetched : [..._products, ...fetched];
+        _productsPage = page;
+        _productsHasMore = fetched.length >= _productsPerPage;
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loadingProducts = false;
+          _loadingMoreProducts = false;
+        });
+      }
+    }
   }
 
   Future<void> _pickSortOption() async {
@@ -512,11 +604,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (selected != null && mounted) {
       setState(() => _sortOption = selected);
+      _loadProducts(reset: true);
     }
   }
 
   Map<String, Product> _productMap() => {
         for (final product in _variantProductsById.values) product.id: product,
+        for (final product in _freebieProducts) product.id: product,
         for (final product in _products) product.id: product,
       };
 
@@ -585,7 +679,8 @@ class _HomeScreenState extends State<HomeScreen> {
       MaterialPageRoute(
         builder: (_) => ProductDetailScreen(
           product: detailed ?? product,
-          allProducts: _products,
+          onFetchSimilarProducts: (productId) =>
+              ApiService.instance.fetchSimilarProducts(productId),
           onAddToCart: _addToCart,
           onOpenProduct: _openProduct,
           onGoToCart: _goToCart,
@@ -605,7 +700,8 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (_) => TaggedProductsScreen(
           tag: offer.tag,
           title: offer.title,
-          allProducts: _products,
+          onLoadPage: (tag, page) =>
+              ApiService.instance.fetchProducts(tag: tag, page: page),
           onAddToCart: _addToCartOrPickPackSize,
           onOpenProduct: _openProduct,
           isServiceable: isServiceable,
@@ -913,7 +1009,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (category.iconUrl.isEmpty) {
       return Icon(_iconForCategory(category.name), size: size, color: color);
     }
-    return ClipOval(
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(5),
       child: CachedNetworkImage(
         imageUrl: category.iconUrl,
         width: size,
@@ -925,17 +1022,16 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildCategoryIcons() {
+  Widget _buildCategoryRail() {
     final categories = <Category>[
       Category(id: 'all', name: 'All', slug: 'all'),
       ..._categories
     ];
-    return SizedBox(
-      height: 88,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: ListView.builder(
+        padding: const EdgeInsets.symmetric(vertical: 10),
         itemCount: categories.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (context, index) {
           final category = categories[index];
           final selected = _selectedCategoryId == category.id;
@@ -943,23 +1039,35 @@ class _HomeScreenState extends State<HomeScreen> {
               ? Theme.of(context).colorScheme.primary
               : Colors.grey.shade700;
           return GestureDetector(
-            onTap: () => setState(() => _selectedCategoryId = category.id),
-            child: SizedBox(
-              width: 60,
+            onTap: () {
+              setState(() => _selectedCategoryId = category.id);
+              _loadProducts(reset: true);
+            },
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+              color: selected
+                  ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.4)
+                  : null,
               child: Column(
                 children: [
-                  CircleAvatar(
-                    radius: 22,
-                    backgroundColor: selected
-                        ? Theme.of(context).colorScheme.primaryContainer
-                        : Theme.of(context).colorScheme.surfaceContainerHighest,
+                  Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(5),
+                      color: selected
+                          ? Theme.of(context).colorScheme.primaryContainer
+                          : Theme.of(context).colorScheme.surfaceContainerHighest,
+                    ),
                     child: _buildCategoryVisual(category,
-                        size: category.iconUrl.isEmpty ? 22 : 42, color: color),
+                        size: category.iconUrl.isEmpty ? 22 : 44, color: color),
                   ),
                   const SizedBox(height: 5),
                   Text(
                     category.name,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -1045,83 +1153,109 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildHomePage() {
-    final products = _filteredProducts();
-    return RefreshIndicator(
-      onRefresh: _loadData,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-        children: [
-          TextField(
-            controller: _searchController,
-            decoration: InputDecoration(
-              hintText:
-                  _isListening ? 'Listening...' : 'Search "Healthy snacks"',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _isListening ? Icons.mic : Icons.mic_none,
-                  color: _isListening ? Theme.of(context).colorScheme.primary : null,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(width: 76, child: _buildCategoryRail()),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _loadData,
+            child: ListView(
+              controller: _homeScrollController,
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              children: [
+                TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    hintText: _isListening
+                        ? 'Listening...'
+                        : 'Search "Healthy snacks"',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _isListening ? Icons.mic : Icons.mic_none,
+                        color: _isListening
+                            ? Theme.of(context).colorScheme.primary
+                            : null,
+                      ),
+                      tooltip: 'Voice search',
+                      onPressed: _toggleVoiceSearch,
+                    ),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none),
+                  ),
+                  onChanged: _onSearchChanged,
                 ),
-                tooltip: 'Voice search',
-                onPressed: _toggleVoiceSearch,
-              ),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none),
+                if (_acquisitionStatus?.bannerMessage != null) ...[
+                  const SizedBox(height: 10),
+                  AcquisitionBanner(message: _acquisitionStatus!.bannerMessage!),
+                ],
+                if (_offers.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _buildOffersSection(),
+                ],
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: _pickSortOption,
+                    icon: const Icon(Icons.sort, size: 18),
+                    label: Text('Sort: ${_sortOption.label}'),
+                  ),
+                ),
+                if (_products.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 40),
+                    child: Center(
+                      child: _loadingProducts
+                          ? const CircularProgressIndicator()
+                          : const Text('No products found.'),
+                    ),
+                  )
+                else
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: _products.length,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 0.56,
+                    ),
+                    itemBuilder: (_, index) {
+                      final product = _products[index];
+                      final isServiceable = ApiService.instance
+                          .isPincodeServiceable(
+                              _selectedPincode, _serviceablePincodes);
+                      return ProductTile(
+                        product: product,
+                        onTap: () async => _openProduct(product),
+                        onAddToCart: () async =>
+                            _addToCartOrPickPackSize(product),
+                        isServiceable: isServiceable,
+                      );
+                    },
+                  ),
+                if (_loadingMoreProducts)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            onChanged: (value) => setState(() => _searchText = value),
           ),
-          const SizedBox(height: 10),
-          _buildCategoryIcons(),
-          if (_acquisitionStatus?.bannerMessage != null) ...[
-            const SizedBox(height: 10),
-            AcquisitionBanner(message: _acquisitionStatus!.bannerMessage!),
-          ],
-          if (_offers.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            _buildOffersSection(),
-          ],
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: _pickSortOption,
-              icon: const Icon(Icons.sort, size: 18),
-              label: Text('Sort: ${_sortOption.label}'),
-            ),
-          ),
-          if (products.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(child: Text('No products found.')),
-            )
-          else
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: products.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 0.78,
-              ),
-              itemBuilder: (_, index) {
-                final product = products[index];
-                final isServiceable = ApiService.instance.isPincodeServiceable(
-                    _selectedPincode, _serviceablePincodes);
-                return ProductTile(
-                  product: product,
-                  onTap: () async => _openProduct(product),
-                  onAddToCart: () async => _addToCartOrPickPackSize(product),
-                  isServiceable: isServiceable,
-                );
-              },
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -1136,17 +1270,20 @@ class _HomeScreenState extends State<HomeScreen> {
         crossAxisCount: 3,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
-        childAspectRatio: 1.05,
+        childAspectRatio: 0.95,
       ),
       itemCount: categories.length,
       itemBuilder: (_, index) {
         final category = categories[index];
         final selected = category.id == _selectedCategoryId;
         return InkWell(
-          onTap: () => setState(() {
-            _selectedCategoryId = category.id;
-            _selectedIndex = 0;
-          }),
+          onTap: () {
+            setState(() {
+              _selectedCategoryId = category.id;
+              _selectedIndex = 0;
+            });
+            _loadProducts(reset: true);
+          },
           child: Card(
             margin: EdgeInsets.zero,
             color: selected
@@ -1158,7 +1295,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   _buildCategoryVisual(category,
-                      size: 42,
+                      size: 60,
                       color: selected
                           ? Theme.of(context).colorScheme.primary
                           : null),
@@ -1277,11 +1414,13 @@ class _HomeScreenState extends State<HomeScreen> {
           onRemoveItem: _removeCartItem,
           onUpdateQuantity: _updateCartItemQuantity,
           onCheckout: _goToCheckout,
+          onBrowseProducts: () => setState(() => _selectedIndex = 0),
         );
       default:
         return OrdersScreen(
           orders: _orders,
           onRefresh: _refreshOrders,
+          onLoadMore: (page) => ApiService.instance.fetchOrders(page: page),
           onOpenOrder: (orderId) async {
             await Navigator.of(context).push(
               MaterialPageRoute(
@@ -1289,6 +1428,7 @@ class _HomeScreenState extends State<HomeScreen> {
             );
             await _refreshOrders();
           },
+          onBrowseProducts: () => setState(() => _selectedIndex = 0),
         );
     }
   }
@@ -1319,6 +1459,9 @@ class _HomeScreenState extends State<HomeScreen> {
         required String city,
         required String pincode,
         required bool isDefault,
+        double? latitude,
+        double? longitude,
+        String? mapsLink,
       }) async {
         final address = await ApiService.instance.createAddress(
           label: label,
@@ -1326,6 +1469,9 @@ class _HomeScreenState extends State<HomeScreen> {
           city: city,
           pincode: pincode,
           isDefault: isDefault,
+          latitude: latitude,
+          longitude: longitude,
+          mapsLink: mapsLink,
         );
         await _loadData();
         return address;
@@ -1337,6 +1483,9 @@ class _HomeScreenState extends State<HomeScreen> {
         required String city,
         required String pincode,
         required bool isDefault,
+        double? latitude,
+        double? longitude,
+        String? mapsLink,
       }) async {
         final address = await ApiService.instance.updateAddress(
           id: id,
@@ -1345,6 +1494,9 @@ class _HomeScreenState extends State<HomeScreen> {
           city: city,
           pincode: pincode,
           isDefault: isDefault,
+          latitude: latitude,
+          longitude: longitude,
+          mapsLink: mapsLink,
         );
         await _loadData();
         return address;

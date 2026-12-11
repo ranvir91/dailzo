@@ -35,6 +35,9 @@ class AddressController extends Controller
             'city' => $data['city'],
             'state' => $data['state'] ?? null,
             'pincode' => $data['pincode'],
+            'latitude' => $data['latitude'] ?? null,
+            'longitude' => $data['longitude'] ?? null,
+            'maps_link' => $data['mapsLink'] ?? null,
             'is_default' => $data['isDefault'] ?? false,
         ]);
 
@@ -55,13 +58,16 @@ class AddressController extends Controller
             $user->addresses()->whereKeyNot($id)->update(['is_default' => false]);
         }
 
-        foreach (['label', 'line1', 'line2', 'city', 'state', 'pincode'] as $field) {
+        foreach (['label', 'line1', 'line2', 'city', 'state', 'pincode', 'latitude', 'longitude'] as $field) {
             if (array_key_exists($field, $data)) {
                 $address->{$field} = $data[$field];
             }
         }
         if (array_key_exists('isDefault', $data)) {
             $address->is_default = $data['isDefault'];
+        }
+        if (array_key_exists('mapsLink', $data)) {
+            $address->maps_link = $data['mapsLink'];
         }
         $address->save();
 
@@ -89,6 +95,9 @@ class AddressController extends Controller
             'city' => [$creating ? 'required' : 'sometimes', 'string'],
             'state' => ['sometimes', 'nullable', 'string'],
             'pincode' => [$creating ? 'required' : 'sometimes', 'string'],
+            'latitude' => ['sometimes', 'nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['sometimes', 'nullable', 'numeric', 'between:-180,180'],
+            'mapsLink' => ['sometimes', 'nullable', 'string', 'max:500'],
             'isDefault' => ['sometimes', 'boolean'],
         ]);
     }

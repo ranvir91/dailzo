@@ -221,13 +221,59 @@ class ApiService {
     return _parseCategoriesBody(body);
   }
 
-  Future<List<Product>> fetchProducts() async {
-    final body = await _fetchCachedBody(
-      path: '/products',
-      readCache: CatalogCache.readProducts,
-      saveCache: CatalogCache.saveProducts,
-    );
-    return _parseProductsBody(body);
+  /// The plain no-args call (home screen's very first paint) keeps the old
+  /// disk-cache + ETag/304 fast path (see [_fetchCachedBody]). Any filter —
+  /// [page] beyond 1, [category], [search], a non-default [sort], [tag], or
+  /// [exclude] — bypasses that cache and hits `GET /products` directly,
+  /// 20 results per page; the server orders them, so unlike the cached
+  /// path this must NOT be re-sorted client-side by sortOrder.
+  Future<List<Product>> fetchProducts({
+    int page = 1,
+    String? category,
+    String? search,
+    String sort = 'recommended',
+    String? tag,
+    String? exclude,
+  }) async {
+    final isDefault = page == 1 &&
+        (category == null || category.isEmpty) &&
+        (search == null || search.isEmpty) &&
+        sort == 'recommended' &&
+        (tag == null || tag.isEmpty) &&
+        (exclude == null || exclude.isEmpty);
+
+    if (isDefault) {
+      final body = await _fetchCachedBody(
+        path: '/products',
+        readCache: CatalogCache.readProducts,
+        saveCache: CatalogCache.saveProducts,
+      );
+      return _parseProductsBody(body);
+    }
+
+    final query = <String, String>{'page': '$page', 'sort': sort};
+    if (category != null && category.isNotEmpty) query['category'] = category;
+    if (search != null && search.isNotEmpty) query['search'] = search;
+    if (tag != null && tag.isNotEmpty) query['tag'] = tag;
+    if (exclude != null && exclude.isNotEmpty) query['exclude'] = exclude;
+
+    final queryString = Uri(queryParameters: query).query;
+    final json = await _request(method: 'GET', path: '/products?$queryString');
+    final data = json['data'];
+    if (data is! List) return const [];
+    return data.whereType<Map<String, dynamic>>().map(Product.fromJson).toList();
+  }
+
+  /// Every freebie-flagged product, unpaginated — see
+  /// ProductController::index's `onlyFreebies` param. Needed because
+  /// [fetchProducts] only returns the currently-loaded catalog page(s), but
+  /// the freebie-unlock check (_checkFreebieUnlocks in main.dart) needs to
+  /// know about every freebie product regardless of what's loaded.
+  Future<List<Product>> fetchFreebieProducts() async {
+    final json = await _request(method: 'GET', path: '/products?onlyFreebies=1');
+    final data = json['data'];
+    if (data is! List) return const [];
+    return data.whereType<Map<String, dynamic>>().map(Product.fromJson).toList();
   }
 
   /// Disk-only (no network) read of the last cached catalog, so the home
@@ -322,6 +368,17 @@ class ApiService {
     return Product.fromJson(data);
   }
 
+  /// Other products in the same category as [productId], resolved
+  /// server-side (see ProductController::similar()) — the product no
+  /// longer carries its own categoryId, so the client can't filter
+  /// [fetchProducts] by category itself the way it used to.
+  Future<List<Product>> fetchSimilarProducts(String productId) async {
+    final json = await _request(method: 'GET', path: '/products/$productId/similar');
+    final data = json['data'];
+    if (data is! List) return const [];
+    return data.whereType<Map<String, dynamic>>().map(Product.fromJson).toList();
+  }
+
   Future<Cart> fetchCart() async {
     final json = await _request(method: 'GET', path: '/cart');
     final data = json['data'];
@@ -373,6 +430,9 @@ class ApiService {
     required String city,
     required String pincode,
     bool isDefault = false,
+    double? latitude,
+    double? longitude,
+    String? mapsLink,
   }) async {
     final json = await _request(
       method: 'POST',
@@ -383,6 +443,9 @@ class ApiService {
         'city': city,
         'pincode': pincode,
         'isDefault': isDefault,
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
+        if (mapsLink != null) 'mapsLink': mapsLink,
       },
     );
     final data = json['data'];
@@ -399,6 +462,9 @@ class ApiService {
     required String city,
     required String pincode,
     bool isDefault = false,
+    double? latitude,
+    double? longitude,
+    String? mapsLink,
   }) async {
     final json = await _request(
       method: 'PUT',
@@ -409,6 +475,9 @@ class ApiService {
         'city': city,
         'pincode': pincode,
         'isDefault': isDefault,
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
+        if (mapsLink != null) 'mapsLink': mapsLink,
       },
     );
     final data = json['data'];
@@ -422,8 +491,10 @@ class ApiService {
     await _request(method: 'DELETE', path: '/addresses/$id');
   }
 
-  Future<List<Order>> fetchOrders() async {
-    final json = await _request(method: 'GET', path: '/orders');
+  /// Server returns up to 20 orders per page, newest first — [OrdersScreen]
+  /// infers whether there's another page from whether this came back full.
+  Future<List<Order>> fetchOrders({int page = 1}) async {
+    final json = await _request(method: 'GET', path: '/orders?page=$page');
     final data = json['data'];
     if (data is! List) return const [];
     return data.whereType<Map<String, dynamic>>().map(Order.fromJson).toList();

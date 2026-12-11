@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Required for all builds, not just debug: the app talks to the
          production API over HTTPS. The debug/profile AndroidManifest.xml
          variants also declare this (for the Flutter tool's own hot-reload
@@ -8,6 +9,19 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Voice search on the home page (speech_to_text package). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- "Use current location" button on the saved-address form
+         (geolocator package) — foreground-only, one-shot reads. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+
+    <!-- open_filex (used only to open downloaded invoice PDFs) unconditionally
+         bundles gallery/media permissions into its manifest. This app never
+         reads photos, videos, or audio from the device, so strip them here —
+         otherwise Play Console flags them as undeclared sensitive permissions. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove"/>
 
     <application
         android:label="Dailzu"

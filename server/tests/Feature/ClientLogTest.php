@@ -56,4 +56,30 @@ class ClientLogTest extends TestCase
             ->assertStatus(422)
             ->assertJson(['success' => false]);
     }
+
+    public function test_a_warning_level_report_is_logged_as_a_warning_not_an_error(): void
+    {
+        $path = storage_path('logs/mobile-test.log');
+        @unlink($path);
+        config(['logging.channels.mobile.path' => $path]);
+
+        $this->postJson('/api/v1/logs/mobile', [
+            'message' => 'deprecated_member_use: foo is deprecated',
+            'level' => 'warning',
+        ])->assertOk();
+
+        $contents = file_get_contents($path);
+        $this->assertStringContainsString('.WARNING:', $contents);
+        $this->assertStringNotContainsString('.ERROR:', $contents);
+
+        @unlink($path);
+    }
+
+    public function test_an_invalid_level_is_rejected(): void
+    {
+        $this->postJson('/api/v1/logs/mobile', [
+            'message' => 'something happened',
+            'level' => 'critical',
+        ])->assertStatus(422);
+    }
 }

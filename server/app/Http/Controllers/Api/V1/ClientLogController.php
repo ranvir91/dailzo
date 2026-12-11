@@ -7,6 +7,7 @@ use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 /**
  * Receives client-side error reports from the two Flutter apps, so crashes
@@ -26,6 +27,8 @@ class ClientLogController extends Controller
         return $this->store($request, 'delivery');
     }
 
+    private const LEVELS = ['error', 'warning'];
+
     private function store(Request $request, string $channel): JsonResponse
     {
         $data = $request->validate([
@@ -33,9 +36,12 @@ class ClientLogController extends Controller
             'stack' => ['nullable', 'string', 'max:8000'],
             'context' => ['nullable', 'array'],
             'app_version' => ['nullable', 'string', 'max:50'],
+            'level' => ['nullable', 'string', Rule::in(self::LEVELS)],
         ]);
 
-        Log::channel($channel)->error($data['message'], [
+        $level = $data['level'] ?? 'error';
+
+        Log::channel($channel)->{$level}($data['message'], [
             'app_version' => $data['app_version'] ?? null,
             'context' => $data['context'] ?? [],
             'user_id' => $request->user()?->id,

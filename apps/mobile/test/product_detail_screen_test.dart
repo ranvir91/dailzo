@@ -7,6 +7,11 @@ import 'package:dailzo_mobile/screens/product_detail_screen.dart';
 void main() {
   testWidgets('shows the new product fields but not a price breakdown',
       (tester) async {
+    // Default 800x600 test surface isn't tall enough to fit the (now
+    // square, full-width) product image above this content.
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     final product = Product(
       id: '1',
       name: 'Mobile Charger',
@@ -30,13 +35,14 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: ProductDetailScreen(
         product: product,
-        allProducts: [product],
+        onFetchSimilarProducts: (_) async => const [],
         onAddToCart: (_) async {},
         onOpenProduct: (_) async {},
         onGoToCart: () async {},
         cartItemCount: 0,
       ),
     ));
+    await tester.pump();
 
     expect(find.text('Brand: Acme'), findsOneWidget);
     expect(find.text('HSN/SAC: 8504'), findsOneWidget);
@@ -50,6 +56,9 @@ void main() {
   testWidgets(
       'shows a pack-size picker when the product has variants and switches price on tap',
       (tester) async {
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     final variant = Product(
       id: '2',
       name: 'Aata 10kg',
@@ -82,13 +91,14 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: ProductDetailScreen(
         product: parent,
-        allProducts: [parent],
+        onFetchSimilarProducts: (_) async => const [],
         onAddToCart: (_) async {},
         onOpenProduct: (_) async {},
         onGoToCart: () async {},
         cartItemCount: 0,
       ),
     ));
+    await tester.pump();
 
     expect(find.text('Pack size'), findsOneWidget);
     expect(find.text('Standard'), findsOneWidget);

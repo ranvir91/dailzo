@@ -75,6 +75,18 @@ class AuthTest extends TestCase
             ->assertJsonPath('data.phone', '9800000003');
     }
 
+    public function test_login_response_user_does_not_include_verification_or_timestamp_fields(): void
+    {
+        Cache::put('otp:9800000005', '1234', 300);
+
+        $this->postJson('/api/v1/auth/login', ['phone' => '9800000005', 'otp' => '1234'])
+            ->assertOk()
+            ->assertJsonMissingPath('data.user.emailVerifiedAt')
+            ->assertJsonMissingPath('data.user.createdAt')
+            ->assertJsonMissingPath('data.user.updatedAt')
+            ->assertJsonMissingPath('data.user.deletedAt');
+    }
+
     public function test_login_rejects_a_wrong_otp(): void
     {
         Cache::put('otp:9800000004', '1234', 300);

@@ -8,7 +8,7 @@ class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({
     super.key,
     required this.product,
-    required this.allProducts,
+    required this.onFetchSimilarProducts,
     required this.onAddToCart,
     required this.onOpenProduct,
     required this.onGoToCart,
@@ -17,7 +17,10 @@ class ProductDetailScreen extends StatefulWidget {
   });
 
   final Product product;
-  final List<Product> allProducts;
+  // Fetches other products in the same category, resolved server-side from
+  // this product's own id (see ProductController::similar()) — the product
+  // no longer carries its own categoryId in the API response.
+  final Future<List<Product>> Function(String productId) onFetchSimilarProducts;
   final Future<void> Function(Product product) onAddToCart;
   final Future<void> Function(Product product) onOpenProduct;
   final Future<void> Function() onGoToCart;
@@ -32,6 +35,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   late int _cartItemCount;
   late Product _selected;
   late List<Product> _packSizes;
+  List<Product> _similarProducts = const [];
 
   @override
   void initState() {
@@ -42,6 +46,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     // siblings in `variants` (see ProductController::show()); a variant
     // itself has an empty `variants` list, so this only ever runs once.
     _packSizes = [widget.product, ...widget.product.variants];
+    _loadSimilarProducts();
+  }
+
+  Future<void> _loadSimilarProducts() async {
+    final fetched = await widget.onFetchSimilarProducts(widget.product.id);
+    if (!mounted) return;
+    setState(() {
+      _similarProducts = fetched
+          .where((item) => !_packSizes.any((size) => size.id == item.id))
+          .take(6)
+          .toList();
+    });
   }
 
   String _packSizeLabel(Product product) {
@@ -60,14 +76,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final similarProducts = widget.allProducts
-        .where((item) =>
-            item.categoryId == widget.product.categoryId &&
-            item.id != widget.product.id &&
-            !_packSizes.any((size) => size.id == item.id))
-        .take(6)
-        .toList();
-
     final canGoToCart = _cartItemCount > 0;
 
     return Scaffold(
@@ -77,7 +85,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         children: [
           ProductImageCarousel(
             imageUrls: _selected.imageUrls,
-            height: 260,
             borderRadius: 14,
           ),
           const SizedBox(height: 12),
@@ -227,7 +234,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               ),
             ],
           ),
-          if (similarProducts.isNotEmpty) ...[
+          if (_similarProducts.isNotEmpty) ...[
             const SizedBox(height: 16),
             Text(
               'Similar products',
@@ -240,15 +247,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: similarProducts.length,
+              itemCount: _similarProducts.length,
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                childAspectRatio: 0.68,
+                childAspectRatio: 0.60,
               ),
               itemBuilder: (_, index) {
-                final similar = similarProducts[index];
+                final similar = _similarProducts[index];
                 return ProductTile(
                   product: similar,
                   onTap: () async => widget.onOpenProduct(similar),

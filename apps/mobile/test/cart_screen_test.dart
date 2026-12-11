@@ -57,12 +57,13 @@ void main() {
     ));
 
     expect(find.textContaining('₹1 freebie price'), findsOneWidget);
-    // Subtotal (and total, since delivery is 0 here) reflect the freebie
-    // price (600 + 1), not the normal 600 + 200.
-    expect(find.text('₹601'), findsNWidgets(2));
+    // Subtotal and "To pay" (same as total, since delivery is 0 here)
+    // reflect the freebie price (600 + 1), not the normal 600 + 200. The
+    // checkout button also echoes the total, so 3 occurrences in all.
+    expect(find.text('₹601'), findsNWidgets(3));
 
     final addButtons = tester.widgetList<IconButton>(find.ancestor(
-      of: find.byIcon(Icons.add_circle_outline),
+      of: find.byIcon(Icons.add),
       matching: find.byType(IconButton),
     ));
     final freebieAddButton = addButtons.elementAt(1);

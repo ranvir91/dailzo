@@ -24,6 +24,13 @@ class Offer extends Model
         'sort_order',
     ];
 
+    /**
+     * Not read by the app. OfferResource's form never binds to these
+     * (only a Table column reads created_at, via direct property access,
+     * not toArray()), so hiding them doesn't affect Atlas.
+     */
+    protected $hidden = ['created_at', 'updated_at', 'deleted_at'];
+
     protected function casts(): array
     {
         return [
