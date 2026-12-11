@@ -45,6 +45,8 @@ class PartnerOrder {
     required this.items,
     required this.notes,
     this.deliveryOtp,
+    this.addressLatitude,
+    this.addressLongitude,
   });
 
   final String id;
@@ -65,6 +67,13 @@ class PartnerOrder {
   /// running with OTP_DEBUG on (no SMS gateway wired up yet) — never present
   /// on the plain orders list. Null everywhere else.
   final String? deliveryOtp;
+
+  /// Null whenever the customer's saved address has no pin dropped on it
+  /// (older addresses, or ones added before the map picker existed).
+  final double? addressLatitude;
+  final double? addressLongitude;
+
+  bool get hasAddressLocation => addressLatitude != null && addressLongitude != null;
 
   /// The order's own id doubles as its human-facing order number — there's
   /// no separate orderNumber field on the backend anymore.
@@ -126,6 +135,12 @@ class PartnerOrder {
       customerPhone:
           user is Map<String, dynamic> ? (user['phone']?.toString() ?? '') : '',
       addressLine: _addressLine(address),
+      addressLatitude: address is Map<String, dynamic>
+          ? double.tryParse(address['latitude']?.toString() ?? '')
+          : null,
+      addressLongitude: address is Map<String, dynamic>
+          ? double.tryParse(address['longitude']?.toString() ?? '')
+          : null,
       items: rawItems is List
           ? rawItems
               .whereType<Map<String, dynamic>>()

@@ -10,8 +10,8 @@ class Product {
     required this.discountedPrice,
     required this.stock,
     required this.reserved,
-    required this.categoryId,
     required this.category,
+    this.categoryId = '',
     required this.imageUrls,
     this.sortOrder = 0,
     this.brand = '',
@@ -45,6 +45,11 @@ class Product {
   final double discountedPrice;
   final int stock;
   final int reserved;
+
+  /// No longer sent by the API (see ProductController::presentProduct) —
+  /// "similar products" resolves the category server-side instead (see
+  /// ApiService.fetchSimilarProducts). Kept only so existing test fixtures
+  /// that still set it keep compiling.
   final String categoryId;
   final String category;
   final List<String> imageUrls;
@@ -173,7 +178,6 @@ class Product {
           parsedDiscountedPrice > 0 ? parsedDiscountedPrice : parsedPrice,
       stock: int.tryParse(json['stock']?.toString() ?? '0') ?? 0,
       reserved: int.tryParse(json['reserved']?.toString() ?? '0') ?? 0,
-      categoryId: json['categoryId']?.toString() ?? '',
       category: json['category'] is Map<String, dynamic>
           ? (json['category']['name']?.toString() ?? 'Groceries')
           : (json['category']?.toString() ?? 'Groceries'),

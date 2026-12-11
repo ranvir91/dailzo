@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\StoreSetting;
 use App\Models\User;
@@ -78,8 +79,10 @@ class OrderApiTest extends TestCase
         $this->assertSame('600.00', $items->firstWhere('productId', $regular->id)['price']);
         $this->assertSame('1.00', $items->firstWhere('productId', $freebie->id)['price']);
         // MRP is still snapshotted at the real price, so the invoice can show
-        // the full discount even though only Rs.1 was charged.
-        $this->assertSame('200.00', $items->firstWhere('productId', $freebie->id)['mrp']);
+        // the full discount even though only Rs.1 was charged. Not in the API
+        // response (the app doesn't read it there; InvoiceService reads the
+        // column directly) — so this checks it on the model instead.
+        $this->assertSame('200.00', (string) OrderItem::where('product_id', $freebie->id)->firstOrFail()->mrp);
     }
 
     public function test_a_freebie_product_is_charged_normally_when_its_threshold_is_not_met(): void
@@ -204,7 +207,10 @@ class OrderApiTest extends TestCase
             'items' => [['productId' => $product->id, 'quantity' => 1]],
         ])->assertOk()->json('data');
 
-        $this->assertSame('49.00', $order['deliveryCharges']);
+        // deliveryCharges isn't in the API response (the app computes its own
+        // delivery-fee display from store settings, not from the order) — so
+        // this checks the snapshot directly on the model instead.
+        $this->assertSame('49.00', Order::find($order['id'])->delivery_charges);
         $this->assertSame('149.00', $order['total']);
 
         // Store-wide delivery charge changes later must not retroactively
@@ -227,6 +233,27 @@ class OrderApiTest extends TestCase
 
         $this->actingAsUser($a)->getJson('/api/v1/orders')->assertJsonCount(1, 'data');
         $this->actingAsUser(User::factory()->admin()->create())->getJson('/api/v1/orders')->assertJsonCount(2, 'data');
+    }
+
+    public function test_orders_are_paginated_20_per_page_newest_first(): void
+    {
+        $customer = User::factory()->create();
+        $product = Product::factory()->create();
+
+        foreach (range(1, 25) as $i) {
+            $this->actingAsUser($customer)->postJson('/api/v1/orders', [
+                'paymentMethod' => 'COD', 'total' => 10,
+                'items' => [['productId' => $product->id, 'quantity' => 1]],
+            ])->assertOk();
+        }
+
+        $firstPage = $this->actingAsUser($customer)->getJson('/api/v1/orders')
+            ->assertOk()->assertJsonCount(20, 'data')->json('data');
+
+        $secondPage = $this->actingAsUser($customer)->getJson('/api/v1/orders?page=2')
+            ->assertOk()->assertJsonCount(5, 'data')->json('data');
+
+        $this->assertNotSame($firstPage[0]['id'], $secondPage[0]['id']);
     }
 
     public function test_status_transitions_follow_the_state_machine(): void

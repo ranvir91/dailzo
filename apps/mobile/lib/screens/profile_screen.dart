@@ -1,7 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../models/address.dart';
 import '../models/user_profile.dart';
+import '../theme/app_colors.dart';
+import '../utils/maps_link_parser.dart';
+
+const _addressLabels = ['Home', 'Work', 'Other'];
+
+IconData _iconForAddressLabel(String label) {
+  switch (label) {
+    case 'Home':
+      return Icons.home_outlined;
+    case 'Work':
+      return Icons.work_outline;
+    default:
+      return Icons.location_on_outlined;
+  }
+}
 
 enum ProfileSection { profile, addresses }
 
@@ -33,6 +49,9 @@ class ProfileScreen extends StatefulWidget {
     required String city,
     required String pincode,
     required bool isDefault,
+    double? latitude,
+    double? longitude,
+    String? mapsLink,
   }) onAddAddress;
   final Future<Address> Function({
     required String id,
@@ -41,6 +60,9 @@ class ProfileScreen extends StatefulWidget {
     required String city,
     required String pincode,
     required bool isDefault,
+    double? latitude,
+    double? longitude,
+    String? mapsLink,
   }) onUpdateAddress;
   final Future<void> Function(String id) onDeleteAddress;
   final Future<void> Function() onLogout;
@@ -108,12 +130,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _openAddressForm({Address? existing}) async {
-    final labelController = TextEditingController(text: existing?.label ?? '');
+    String selectedLabel = _addressLabels.contains(existing?.label)
+        ? existing!.label
+        : _addressLabels.last;
     final line1Controller = TextEditingController(text: existing?.line1 ?? '');
     final cityController = TextEditingController(text: existing?.city ?? '');
     final pincodeController = TextEditingController(text: existing?.pincode ?? '');
+    final mapsLinkController = TextEditingController(text: existing?.mapsLink ?? '');
     bool isDefault = existing?.isDefault ?? false;
     bool saving = false;
+    bool parsingLink = false;
+    bool gettingLocation = false;
+    double? latitude = existing?.latitude;
+    double? longitude = existing?.longitude;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -140,9 +169,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 12),
-                  TextField(
-                    controller: labelController,
-                    decoration: const InputDecoration(labelText: 'Label (Home / Work)'),
+                  Wrap(
+                    spacing: 8,
+                    children: _addressLabels.map((label) {
+                      final selected = selectedLabel == label;
+                      return ChoiceChip(
+                        label: Text(label),
+                        avatar: Icon(_iconForAddressLabel(label), size: 16),
+                        selected: selected,
+                        onSelected: (_) => setSheetState(() => selectedLabel = label),
+                      );
+                    }).toList(),
                   ),
                   const SizedBox(height: 10),
                   TextField(
@@ -161,6 +198,114 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     maxLength: 6,
                     decoration: const InputDecoration(labelText: 'Pincode', counterText: ''),
                   ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: mapsLinkController,
+                    decoration: InputDecoration(
+                      labelText: 'Google Maps link (optional)',
+                      hintText: 'Paste a shared Google Maps link',
+                      suffixIcon: parsingLink
+                          ? const Padding(
+                              padding: EdgeInsets.all(14),
+                              child: SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            )
+                          : IconButton(
+                              tooltip: 'Extract location from link',
+                              icon: const Icon(Icons.search),
+                              onPressed: () async {
+                                setSheetState(() => parsingLink = true);
+                                final result = await extractLatLngFromMapsLink(
+                                  mapsLinkController.text,
+                                );
+                                setSheetState(() {
+                                  parsingLink = false;
+                                  if (result.hasLocation) {
+                                    latitude = result.latitude;
+                                    longitude = result.longitude;
+                                  }
+                                });
+                                if (!result.hasLocation && context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(result.error ?? 'Could not read that link.')),
+                                  );
+                                }
+                              },
+                            ),
+                    ),
+                    onSubmitted: (_) async {
+                      setSheetState(() => parsingLink = true);
+                      final result = await extractLatLngFromMapsLink(mapsLinkController.text);
+                      setSheetState(() {
+                        parsingLink = false;
+                        if (result.hasLocation) {
+                          latitude = result.latitude;
+                          longitude = result.longitude;
+                        }
+                      });
+                      if (!result.hasLocation && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(result.error ?? 'Could not read that link.')),
+                        );
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: gettingLocation
+                        ? null
+                        : () async {
+                            setSheetState(() => gettingLocation = true);
+                            try {
+                              var permission = await Geolocator.checkPermission();
+                              if (permission == LocationPermission.denied) {
+                                permission = await Geolocator.requestPermission();
+                              }
+                              if (permission == LocationPermission.denied ||
+                                  permission == LocationPermission.deniedForever) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('Location permission denied.')),
+                                  );
+                                }
+                                return;
+                              }
+                              final position = await Geolocator.getCurrentPosition();
+                              setSheetState(() {
+                                latitude = position.latitude;
+                                longitude = position.longitude;
+                              });
+                            } catch (error) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Could not get current location: $error')),
+                                );
+                              }
+                            } finally {
+                              setSheetState(() => gettingLocation = false);
+                            }
+                          },
+                    icon: gettingLocation
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.my_location),
+                    label: const Text('Use current location'),
+                  ),
+                  if (latitude != null && longitude != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Location set: ${latitude!.toStringAsFixed(5)}, ${longitude!.toStringAsFixed(5)} ✓',
+                        style: const TextStyle(color: Colors.green, fontSize: 12.5),
+                      ),
+                    ),
+                  const SizedBox(height: 8),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     value: isDefault,
@@ -184,9 +329,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               }
                               setSheetState(() => saving = true);
                               try {
-                                final label = labelController.text.trim().isEmpty
-                                    ? 'Address'
-                                    : labelController.text.trim();
+                                final label = selectedLabel;
+                                final mapsLink = mapsLinkController.text.trim().isEmpty
+                                    ? null
+                                    : mapsLinkController.text.trim();
                                 final Address saved;
                                 if (existing == null) {
                                   saved = await widget.onAddAddress(
@@ -195,6 +341,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     city: cityController.text.trim(),
                                     pincode: pincodeController.text.trim(),
                                     isDefault: isDefault,
+                                    latitude: latitude,
+                                    longitude: longitude,
+                                    mapsLink: mapsLink,
                                   );
                                   if (mounted) {
                                     setState(() => _addresses.add(saved));
@@ -207,6 +356,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     city: cityController.text.trim(),
                                     pincode: pincodeController.text.trim(),
                                     isDefault: isDefault,
+                                    latitude: latitude,
+                                    longitude: longitude,
+                                    mapsLink: mapsLink,
                                   );
                                   if (mounted) {
                                     setState(() {
@@ -365,13 +517,71 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       )
                     else
                       ..._addresses.map(
-                        (address) => Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
+                        (address) => Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                          ),
                           child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.primaryContainer,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Icon(
+                                  _iconForAddressLabel(address.label),
+                                  size: 20,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
                               Expanded(
-                                child: Text(
-                                  '${address.label}: ${address.displayLine}${address.isDefault ? ' (Default)' : ''}',
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            address.label,
+                                            style: const TextStyle(fontWeight: FontWeight.w700),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        if (address.isDefault) ...[
+                                          const SizedBox(width: 6),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.primary.withValues(alpha: 0.12),
+                                              borderRadius: BorderRadius.circular(4),
+                                            ),
+                                            child: Text(
+                                              'DEFAULT',
+                                              style: TextStyle(
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.primary,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      address.displayLine,
+                                      style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+                                    ),
+                                  ],
                                 ),
                               ),
                               IconButton(

@@ -31,6 +31,11 @@ class StoreSetting extends Model
         'acquisition_coupon_amount' => 150,
         'acquisition_enabled' => true,
         'live_tracking_enabled' => false,
+        // Some products carry 6+ images — capped here so the catalog API
+        // response (one entry per product, every time it's fetched) stays
+        // light. Atlas itself is unaffected; this only trims what
+        // ProductController::presentProduct() sends to the app.
+        'max_product_images' => 4,
     ];
 
     protected $fillable = [
@@ -52,6 +57,7 @@ class StoreSetting extends Model
         'acquisition_coupon_amount',
         'acquisition_enabled',
         'live_tracking_enabled',
+        'max_product_images',
         'business_name',
         'business_address',
         'business_state',
@@ -61,6 +67,13 @@ class StoreSetting extends Model
         'fssai_license',
         'cin',
     ];
+
+    /**
+     * Not read by the app. ManageStoreSettings fills its form from an
+     * explicit field list (not $record->attributesToArray()), so hiding
+     * these doesn't affect Atlas.
+     */
+    protected $hidden = ['created_at', 'updated_at'];
 
     protected function casts(): array
     {
@@ -80,6 +93,7 @@ class StoreSetting extends Model
             'acquisition_coupon_amount' => 'decimal:2',
             'acquisition_enabled' => 'boolean',
             'live_tracking_enabled' => 'boolean',
+            'max_product_images' => 'integer',
         ];
     }
 

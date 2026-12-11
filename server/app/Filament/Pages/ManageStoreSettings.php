@@ -5,6 +5,8 @@ namespace App\Filament\Pages;
 use App\Models\StoreSetting;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\TagsInput;
+use Filament\Forms\Components\Tabs;
+use Filament\Forms\Components\Tabs\Tab;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
@@ -52,6 +54,7 @@ class ManageStoreSettings extends Page implements HasForms
             'acquisition_coupon_amount' => $s->acquisition_coupon_amount,
             'acquisition_enabled' => $s->acquisition_enabled,
             'live_tracking_enabled' => $s->live_tracking_enabled,
+            'max_product_images' => $s->max_product_images,
             'business_name' => $s->business_name,
             'business_address' => $s->business_address,
             'business_state' => $s->business_state,
@@ -67,83 +70,122 @@ class ManageStoreSettings extends Page implements HasForms
     {
         return $form
             ->schema([
-                Section::make('Charges')->schema([
-                    TextInput::make('delivery_charges')->numeric()->prefix('₹')->required(),
-                    TextInput::make('tax')->numeric()->suffix('%')->required(),
-                    TextInput::make('min_order_value')->numeric()->prefix('₹')->required(),
-                    Toggle::make('min_order_value_enabled')->label('Enforce minimum order value'),
-                ])->columns(2),
+                Tabs::make('Settings')
+                    ->persistTabInQueryString()
+                    ->tabs([
+                        // Everything that changes what a customer pays at
+                        // checkout — base charges plus the one promo-style
+                        // mechanic (freebies) that also affects the total.
+                        Tab::make('Checkout & pricing')
+                            ->icon('heroicon-o-banknotes')
+                            ->schema([
+                                Section::make('Charges')->schema([
+                                    TextInput::make('delivery_charges')->numeric()->prefix('₹')->required(),
+                                    TextInput::make('tax')->numeric()->suffix('%')->required(),
+                                    TextInput::make('min_order_value')->numeric()->prefix('₹')->required(),
+                                    Toggle::make('min_order_value_enabled')->label('Enforce minimum order value'),
+                                ])->columns(2),
 
-                Section::make('Freebies')
-                    ->description('How many freebie units a customer may add in total per order, across any product marked as a freebie (Catalog > Products). Each freebie product sets its own price and unlock threshold.')
-                    ->schema([
-                        TextInput::make('max_freebie_quantity_per_order')
-                            ->label('Max freebie units per order')
-                            ->numeric()->integer()->minValue(1)->default(1)->required(),
+                                Section::make('Freebies')
+                                    ->description('How many freebie units a customer may add in total per order, across any product marked as a freebie (Catalog > Products). Each freebie product sets its own price and unlock threshold.')
+                                    ->schema([
+                                        TextInput::make('max_freebie_quantity_per_order')
+                                            ->label('Max freebie units per order')
+                                            ->numeric()->integer()->minValue(1)->default(1)->required(),
+                                    ]),
+                            ]),
+
+                        // The new-customer milestone mechanic — already its
+                        // own cohesive feature with enough fields to warrant
+                        // a tab of its own rather than sharing one.
+                        Tab::make('Customer acquisition')
+                            ->icon('heroicon-o-gift')
+                            ->schema([
+                                Section::make('Customer acquisition & retention')
+                                    ->description('The new-customer milestone mechanic: a goodie on order 1 and 2 (configured in Marketing > Acquisition Goodies), a cashback coupon on order 3. Regular promotions/coupons are unaffected.')
+                                    ->schema([
+                                        Toggle::make('acquisition_enabled')
+                                            ->label('Enabled')
+                                            ->helperText('Off switches this mechanic off immediately, store-wide, without touching any other settings.')
+                                            ->columnSpanFull(),
+                                        TextInput::make('acquisition_milestone_window')
+                                            ->label('Milestone window (orders)')
+                                            ->numeric()->integer()->minValue(1)->required()
+                                            ->helperText('After a customer\'s Nth order, this mechanic stops applying to them entirely.'),
+                                        TextInput::make('acquisition_order1_min_value')
+                                            ->label('Order 1 minimum order value')
+                                            ->numeric()->prefix('₹')->required()
+                                            ->helperText('Order 1 must be at least this value to earn the welcome goodie. Set to 0 to disable.'),
+                                        TextInput::make('acquisition_order2_deadline_days')
+                                            ->label('Order 2 deadline (days after order 1)')
+                                            ->numeric()->integer()->minValue(1)->required(),
+                                        TextInput::make('acquisition_order3_deadline_days')
+                                            ->label('Order 3 deadline (days after order 2)')
+                                            ->numeric()->integer()->minValue(1)->required(),
+                                        TextInput::make('acquisition_coupon_amount')
+                                            ->label('Order 3 cashback coupon amount')
+                                            ->numeric()->prefix('₹')->required(),
+                                        TagsInput::make('acquisition_reminder_days')
+                                            ->label('Reminder days (after order 1, if order 2 not yet placed)')
+                                            ->placeholder('5, 10')
+                                            ->columnSpanFull(),
+                                    ])->columns(2),
+                            ]),
+
+                        // App-behavior toggles and operational config — none
+                        // of these touch what a customer is charged, they
+                        // just change how the app itself behaves.
+                        Tab::make('App & operations')
+                            ->icon('heroicon-o-cog-6-tooth')
+                            ->schema([
+                                Section::make('Store')->schema([
+                                    TextInput::make('app_version')->required(),
+                                    TimePicker::make('store_open_time')->seconds(false)->required(),
+                                    TimePicker::make('store_close_time')->seconds(false)->required(),
+                                    TagsInput::make('payment_methods')->placeholder('COD, UPI, Cards')->required(),
+                                    Toggle::make('maintenance_mode')
+                                        ->label('Maintenance mode')
+                                        ->helperText('When on, the mobile app shows a maintenance screen.'),
+                                ])->columns(2),
+
+                                Section::make('Delivery tracking')
+                                    ->description('Lets customers watch their delivery partner move live on a map once an order is out for delivery.')
+                                    ->schema([
+                                        Toggle::make('live_tracking_enabled')
+                                            ->label('Enable live rider tracking')
+                                            ->helperText('When on, customers can tap "Track order" to see the delivery partner\'s live location once their order is out for delivery.'),
+                                    ]),
+
+                                Section::make('Catalog performance')
+                                    ->description('Some products carry several images (6 or more) — capping how many the app actually fetches per product keeps the catalog API response light. Atlas itself still shows every image for editing; this only trims what\'s sent to the app.')
+                                    ->schema([
+                                        TextInput::make('max_product_images')
+                                            ->label('Max images per product in the app')
+                                            ->numeric()->integer()->minValue(1)->maxValue(20)->required(),
+                                    ]),
+                            ]),
+
+                        // Legal/business identity — printed on invoices,
+                        // unrelated to pricing or app behavior.
+                        Tab::make('Business & invoice')
+                            ->icon('heroicon-o-document-text')
+                            ->schema([
+                                Section::make('Invoice details')
+                                    ->description('Printed on every order invoice as the seller block, and used to decide CGST+SGST vs IGST against the delivery address state.')
+                                    ->schema([
+                                        TextInput::make('business_name')->label('Legal business name')->maxLength(255),
+                                        TextInput::make('gstin')->label('GSTIN')->maxLength(20),
+                                        Textarea::make('business_address')->rows(2)->columnSpanFull(),
+                                        TextInput::make('business_state')->label('State'),
+                                        TextInput::make('business_pincode')->label('Pincode'),
+                                        TextInput::make('pan')->label('PAN'),
+                                        TextInput::make('fssai_license')->label('FSSAI license no.')
+                                            ->helperText('Leave blank if not applicable.'),
+                                        TextInput::make('cin')->label('CIN')
+                                            ->helperText('Leave blank if not applicable.'),
+                                    ])->columns(2),
+                            ]),
                     ]),
-
-                Section::make('Customer acquisition & retention')
-                    ->description('The new-customer milestone mechanic: a goodie on order 1 and 2 (configured in Marketing > Acquisition Goodies), a cashback coupon on order 3. Regular promotions/coupons are unaffected.')
-                    ->schema([
-                        Toggle::make('acquisition_enabled')
-                            ->label('Enabled')
-                            ->helperText('Off switches this mechanic off immediately, store-wide, without touching any other settings.')
-                            ->columnSpanFull(),
-                        TextInput::make('acquisition_milestone_window')
-                            ->label('Milestone window (orders)')
-                            ->numeric()->integer()->minValue(1)->required()
-                            ->helperText('After a customer\'s Nth order, this mechanic stops applying to them entirely.'),
-                        TextInput::make('acquisition_order1_min_value')
-                            ->label('Order 1 minimum order value')
-                            ->numeric()->prefix('₹')->required()
-                            ->helperText('Order 1 must be at least this value to earn the welcome goodie. Set to 0 to disable.'),
-                        TextInput::make('acquisition_order2_deadline_days')
-                            ->label('Order 2 deadline (days after order 1)')
-                            ->numeric()->integer()->minValue(1)->required(),
-                        TextInput::make('acquisition_order3_deadline_days')
-                            ->label('Order 3 deadline (days after order 2)')
-                            ->numeric()->integer()->minValue(1)->required(),
-                        TextInput::make('acquisition_coupon_amount')
-                            ->label('Order 3 cashback coupon amount')
-                            ->numeric()->prefix('₹')->required(),
-                        TagsInput::make('acquisition_reminder_days')
-                            ->label('Reminder days (after order 1, if order 2 not yet placed)')
-                            ->placeholder('5, 10')
-                            ->columnSpanFull(),
-                    ])->columns(2),
-
-                Section::make('Delivery tracking')
-                    ->description('Lets customers watch their delivery partner move live on a map once an order is out for delivery.')
-                    ->schema([
-                        Toggle::make('live_tracking_enabled')
-                            ->label('Enable live rider tracking')
-                            ->helperText('When on, customers can tap "Track order" to see the delivery partner\'s live location once their order is out for delivery.'),
-                    ]),
-
-                Section::make('Store')->schema([
-                    TextInput::make('app_version')->required(),
-                    TimePicker::make('store_open_time')->seconds(false)->required(),
-                    TimePicker::make('store_close_time')->seconds(false)->required(),
-                    TagsInput::make('payment_methods')->placeholder('COD, UPI, Cards')->required(),
-                    Toggle::make('maintenance_mode')
-                        ->label('Maintenance mode')
-                        ->helperText('When on, the mobile app shows a maintenance screen.'),
-                ])->columns(2),
-
-                Section::make('Invoice details')
-                    ->description('Printed on every order invoice as the seller block, and used to decide CGST+SGST vs IGST against the delivery address state.')
-                    ->schema([
-                        TextInput::make('business_name')->label('Legal business name')->maxLength(255),
-                        TextInput::make('gstin')->label('GSTIN')->maxLength(20),
-                        Textarea::make('business_address')->rows(2)->columnSpanFull(),
-                        TextInput::make('business_state')->label('State'),
-                        TextInput::make('business_pincode')->label('Pincode'),
-                        TextInput::make('pan')->label('PAN'),
-                        TextInput::make('fssai_license')->label('FSSAI license no.')
-                            ->helperText('Leave blank if not applicable.'),
-                        TextInput::make('cin')->label('CIN')
-                            ->helperText('Leave blank if not applicable.'),
-                    ])->columns(2),
             ])
             ->statePath('data');
     }

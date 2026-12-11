@@ -251,6 +251,8 @@ class ProductResource extends Resource
                 Tables\Columns\TextColumn::make('created_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('sort_order')
+            ->paginationPageOptions([20, 50, 100])
+            ->defaultPaginationPageOption(20)
             ->filters([
                 Tables\Filters\SelectFilter::make('category')
                     ->relationship('category', 'name')

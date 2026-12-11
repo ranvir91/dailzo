@@ -46,6 +46,26 @@
             border: 1px solid #262a33;
         }
         .refresh:hover { background: #1f232c; }
+        form.clear-log { margin: 0; }
+        button.clear-log {
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+            color: #e5484d;
+            background: transparent;
+            border: 1px solid #262a33;
+        }
+        button.clear-log:hover { background: #1f232c; }
+        .status {
+            background: #16301c;
+            border: 1px solid #2e7d32;
+            color: #9be8a4;
+            border-radius: 6px;
+            padding: 8px 14px;
+            font-size: 13px;
+            margin-bottom: 14px;
+        }
         main { padding: 16px 20px; }
         form.filters {
             display: flex;
@@ -139,9 +159,18 @@
                 <a href="{{ url('/logs') }}?log={{ $key }}" class="{{ $key === $active ? 'active' : '' }}">{{ $log['label'] }}</a>
             @endforeach
             <a href="{{ url('/logs') }}?log={{ $active }}" class="refresh">Refresh</a>
+            <form class="clear-log" method="post" action="{{ route('logs.clear') }}" onsubmit="return confirm('Clear the {{ $logs[$active]['label'] }} log? This empties {{ $logs[$active]['file'] }} and cannot be undone.');">
+                @csrf
+                <input type="hidden" name="log" value="{{ $active }}">
+                <button type="submit" class="clear-log">Clear log</button>
+            </form>
         </nav>
     </header>
     <main>
+        @if (session('status'))
+            <p class="status">{{ session('status') }}</p>
+        @endif
+
         <form class="filters" method="get" action="{{ url('/logs') }}">
             <input type="hidden" name="log" value="{{ $active }}">
             <input type="text" name="q" value="{{ $search }}" placeholder="Search message, context, stack trace…">

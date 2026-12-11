@@ -200,12 +200,17 @@ class AcquisitionMilestoneTest extends TestCase
             'items' => [['productId' => $product->id, 'quantity' => 1]],
         ])->assertStatus(400);
 
-        $this->actingAsUser($owner)->postJson('/api/v1/orders', [
+        $response = $this->actingAsUser($owner)->postJson('/api/v1/orders', [
             'paymentMethod' => 'COD',
             'total' => 1,
             'couponCode' => $code,
             'items' => [['productId' => $product->id, 'quantity' => 1]],
-        ])->assertOk()->assertJsonPath('data.couponId', Coupon::where('code', $code)->value('id'));
+        ])->assertOk();
+
+        // couponId isn't in the API response (the app never reads it there)
+        // — so this checks the snapshot directly on the model instead.
+        $order = Order::findOrFail($response->json('data.id'));
+        $this->assertSame(Coupon::where('code', $code)->value('id'), $order->coupon_id);
     }
 
     public function test_granting_the_coupon_milestone_twice_for_the_same_order_only_issues_one_coupon(): void
