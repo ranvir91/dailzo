@@ -21,3 +21,7 @@ Scramble::registerJsonSpecificationRoute(path: 'docs/openapi.json')->name('scram
 Route::get('/logs', [LogViewerController::class, 'index'])
     ->middleware(LogViewerAuth::class)
     ->name('logs.index');
+
+Route::post('/logs/clear', [LogViewerController::class, 'clear'])
+    ->middleware(LogViewerAuth::class)
+    ->name('logs.clear');

@@ -132,4 +132,37 @@ class LogViewerTest extends TestCase
 
         @unlink($path);
     }
+
+    public function test_clear_log_empties_the_selected_log_file_without_deleting_it(): void
+    {
+        config(['logging.viewer.username' => 'tester', 'logging.viewer.password' => 'secret']);
+
+        $path = storage_path('logs/mobile.log');
+        file_put_contents($path, "a big pile of old log lines\n");
+
+        $this->withHeaders($this->basicAuth('tester', 'secret'))
+            ->post('/logs/clear', ['log' => 'mobile'])
+            ->assertRedirect('/logs?log=mobile');
+
+        $this->assertFileExists($path);
+        $this->assertSame('', file_get_contents($path));
+
+        @unlink($path);
+    }
+
+    public function test_clear_log_rejects_a_request_with_no_credentials(): void
+    {
+        config(['logging.viewer.username' => 'tester', 'logging.viewer.password' => 'secret']);
+
+        $this->post('/logs/clear', ['log' => 'laravel'])->assertUnauthorized();
+    }
+
+    public function test_clear_log_falls_back_to_the_laravel_log_on_an_unknown_key(): void
+    {
+        config(['logging.viewer.username' => 'tester', 'logging.viewer.password' => 'secret']);
+
+        $this->withHeaders($this->basicAuth('tester', 'secret'))
+            ->post('/logs/clear', ['log' => 'not-a-real-channel'])
+            ->assertRedirect('/logs?log=laravel');
+    }
 }

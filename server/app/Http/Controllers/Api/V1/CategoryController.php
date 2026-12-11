@@ -25,7 +25,29 @@ class CategoryController extends Controller
                 ->get();
         });
 
-        return ApiResponse::cached($categories, $request, 'Categories fetched successfully');
+        $presented = $categories->map(fn (Category $category) => $this->present($category));
+
+        return ApiResponse::cached($presented, $request, 'Categories fetched successfully');
+    }
+
+    /**
+     * The filter rail/icons need id/slug/iconUrl — only description, taxRate,
+     * isActive and timestamps (admin-only, never read by the app) are
+     * trimmed. Built explicitly here rather than via Eloquent `$hidden`
+     * (tried once, reverted): Filament's EditAction populates its edit form
+     * from `$record->attributesToArray()`, which honors `$hidden` too, so
+     * hiding isActive/description on the model itself silently nulled them
+     * out on every Atlas category edit.
+     */
+    private function present(Category $category): array
+    {
+        return [
+            'id' => $category->id,
+            'slug' => $category->slug,
+            'iconUrl' => $category->icon_url,
+            'name' => $category->name,
+            'sortOrder' => $category->sort_order,
+        ];
     }
 
     public function store(Request $request): JsonResponse

@@ -19,6 +19,18 @@ Product _product(String id, String name, List<String> tags) => Product(
       tags: tags,
     );
 
+/// Mimics the server's tag filter (see ProductController::index's `tag`
+/// param) — the screen now fetches by tag instead of filtering a
+/// client-side list, so tests fake that server response.
+Future<List<Product>> Function(String tag, int page) _fakeLoader(
+        List<Product> allProducts) =>
+    (tag, page) async {
+      if (page > 1) return const [];
+      return allProducts
+          .where((p) => p.hasTag(tag))
+          .toList();
+    };
+
 void main() {
   testWidgets('shows only products carrying the matching tag, case-insensitively',
       (tester) async {
@@ -32,11 +44,12 @@ void main() {
       home: TaggedProductsScreen(
         tag: 'BOGO',
         title: 'Buy One Get One',
-        allProducts: products,
+        onLoadPage: _fakeLoader(products),
         onAddToCart: (_) async {},
         onOpenProduct: (_) async {},
       ),
     ));
+    await tester.pumpAndSettle();
 
     expect(find.text('Buy One Get One'), findsOneWidget);
     expect(find.text('Chips Combo'), findsOneWidget);
@@ -50,11 +63,12 @@ void main() {
       home: TaggedProductsScreen(
         tag: 'BOGO',
         title: 'Buy One Get One',
-        allProducts: [_product('1', 'Soap', const ['Festive'])],
+        onLoadPage: _fakeLoader([_product('1', 'Soap', const ['Festive'])]),
         onAddToCart: (_) async {},
         onOpenProduct: (_) async {},
       ),
     ));
+    await tester.pumpAndSettle();
 
     expect(find.text('No products found for this offer.'), findsOneWidget);
   });

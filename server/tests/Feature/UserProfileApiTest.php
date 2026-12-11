@@ -82,4 +82,15 @@ class UserProfileApiTest extends TestCase
 
         $this->assertNotNull($user->fresh());
     }
+
+    public function test_me_response_does_not_include_timestamps(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAsUser($user)->getJson('/api/v1/users/me')
+            ->assertOk()
+            ->assertJsonMissingPath('data.createdAt')
+            ->assertJsonMissingPath('data.updatedAt')
+            ->assertJsonMissingPath('data.deletedAt');
+    }
 }
