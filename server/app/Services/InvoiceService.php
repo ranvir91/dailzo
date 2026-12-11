@@ -145,7 +145,12 @@ class InvoiceService
         $discount = (float) $order->discount_amount;
         $grandTotal = (float) $order->total;
 
-        $signaturePath = public_path('images/invoice/signature.png');
+        // Prefers the signature uploaded in Atlas (Settings > Business &
+        // invoice); falls back to the old static file for any deployment
+        // that set one up before this field existed.
+        $signaturePath = $settings->invoice_signature
+            ? public_path($settings->invoice_signature)
+            : public_path('images/invoice/signature.png');
 
         return [
             'order' => $order,

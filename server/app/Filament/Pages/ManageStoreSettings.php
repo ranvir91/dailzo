@@ -3,6 +3,8 @@
 namespace App\Filament\Pages;
 
 use App\Models\StoreSetting;
+use Filament\Forms\Components\Actions\Action;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Tabs;
@@ -55,6 +57,8 @@ class ManageStoreSettings extends Page implements HasForms
             'acquisition_enabled' => $s->acquisition_enabled,
             'live_tracking_enabled' => $s->live_tracking_enabled,
             'max_product_images' => $s->max_product_images,
+            'payment_qr_code' => $s->payment_qr_code,
+            'invoice_signature' => $s->invoice_signature,
             'business_name' => $s->business_name,
             'business_address' => $s->business_address,
             'business_state' => $s->business_state,
@@ -92,6 +96,25 @@ class ManageStoreSettings extends Page implements HasForms
                                         TextInput::make('max_freebie_quantity_per_order')
                                             ->label('Max freebie units per order')
                                             ->numeric()->integer()->minValue(1)->default(1)->required(),
+                                    ]),
+
+                                Section::make('Payment QR code')
+                                    ->description('Shown to customers as a scan-to-pay option during checkout.')
+                                    ->schema([
+                                        FileUpload::make('payment_qr_code')
+                                            ->label('QR code')
+                                            ->image()->disk('web')->directory('uploads')->visibility('public')
+                                            ->hintAction(
+                                                Action::make('previewPaymentQrCode')
+                                                    ->label('Preview in app')
+                                                    ->icon('heroicon-o-eye')
+                                                    ->modalHeading('Payment section preview')
+                                                    ->modalSubmitAction(false)
+                                                    ->modalCancelActionLabel('Close')
+                                                    ->modalContent(fn () => view('filament.pages.partials.qr-code-preview', [
+                                                        'qrPath' => StoreSetting::current()->payment_qr_code,
+                                                    ]))
+                                            ),
                                     ]),
                             ]),
 
@@ -184,6 +207,14 @@ class ManageStoreSettings extends Page implements HasForms
                                         TextInput::make('cin')->label('CIN')
                                             ->helperText('Leave blank if not applicable.'),
                                     ])->columns(2),
+
+                                Section::make('Authorized signatory')
+                                    ->description('Printed on every order invoice, near the authorized-signatory line.')
+                                    ->schema([
+                                        FileUpload::make('invoice_signature')
+                                            ->label('Signature')
+                                            ->image()->disk('web')->directory('uploads')->visibility('public'),
+                                    ]),
                             ]),
                     ]),
             ])

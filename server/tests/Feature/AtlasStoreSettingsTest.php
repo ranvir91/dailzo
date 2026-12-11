@@ -7,6 +7,8 @@ use App\Models\StoreSetting;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -43,5 +45,31 @@ class AtlasStoreSettingsTest extends TestCase
             ->fillForm(['max_product_images' => 0])
             ->call('save')
             ->assertHasFormErrors(['max_product_images']);
+    }
+
+    public function test_payment_qr_code_can_be_uploaded_from_atlas(): void
+    {
+        Storage::fake('web');
+
+        Livewire::test(ManageStoreSettings::class)
+            ->fillForm(['payment_qr_code' => UploadedFile::fake()->image('qr.png')])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertNotNull(StoreSetting::current()->payment_qr_code);
+        Storage::disk('web')->assertExists(StoreSetting::current()->payment_qr_code);
+    }
+
+    public function test_invoice_signature_can_be_uploaded_from_atlas(): void
+    {
+        Storage::fake('web');
+
+        Livewire::test(ManageStoreSettings::class)
+            ->fillForm(['invoice_signature' => UploadedFile::fake()->image('signature.png')])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertNotNull(StoreSetting::current()->invoice_signature);
+        Storage::disk('web')->assertExists(StoreSetting::current()->invoice_signature);
     }
 }

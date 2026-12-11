@@ -271,4 +271,41 @@ class InvoiceTest extends TestCase
 
         $this->assertSame(3, StoreSetting::current()->fresh()->max_freebie_quantity_per_order);
     }
+
+    public function test_invoice_prefers_the_atlas_uploaded_signature_over_the_legacy_static_file(): void
+    {
+        $relativePath = 'uploads/test-signature.png';
+        $absolutePath = public_path($relativePath);
+        file_put_contents($absolutePath, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='));
+
+        StoreSetting::current()->update(['invoice_signature' => $relativePath]);
+
+        $category = Category::factory()->create(['tax_rate' => 18]);
+        $product = Product::factory()->create(['category_id' => $category->id]);
+        $user = User::factory()->create();
+        $order = $this->placeOrder($user, $product);
+
+        $data = app(InvoiceService::class)->buildData($order);
+
+        unlink($absolutePath);
+
+        $this->assertSame($absolutePath, $data['signaturePath']);
+    }
+
+    public function test_invoice_falls_back_to_the_legacy_signature_path_when_no_atlas_signature_is_set(): void
+    {
+        $this->assertNull(StoreSetting::current()->invoice_signature);
+
+        $category = Category::factory()->create(['tax_rate' => 18]);
+        $product = Product::factory()->create(['category_id' => $category->id]);
+        $user = User::factory()->create();
+        $order = $this->placeOrder($user, $product);
+
+        $data = app(InvoiceService::class)->buildData($order);
+
+        $this->assertSame(
+            file_exists(public_path('images/invoice/signature.png')) ? public_path('images/invoice/signature.png') : null,
+            $data['signaturePath']
+        );
+    }
 }
