@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Pages\OrphanedUploads;
+use App\Filament\Pages\ManageStoreSettings;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
@@ -32,7 +32,7 @@ class AtlasOrphanedUploadsTest extends TestCase
 
         Product::factory()->create(['images' => ['uploads/in-use.png']]);
 
-        Livewire::test(OrphanedUploads::class)
+        Livewire::test(ManageStoreSettings::class)
             ->assertSuccessful()
             ->assertSee('orphan.png')
             ->assertDontSee('in-use.png');
@@ -42,7 +42,7 @@ class AtlasOrphanedUploadsTest extends TestCase
     {
         Storage::fake('uploads');
 
-        Livewire::test(OrphanedUploads::class)
+        Livewire::test(ManageStoreSettings::class)
             ->assertSuccessful()
             ->assertSee('No orphaned files found.');
     }
@@ -53,7 +53,7 @@ class AtlasOrphanedUploadsTest extends TestCase
         Storage::disk('uploads')->put('orphan.png', 'x');
         Storage::disk('uploads')->put('other-orphan.png', 'x');
 
-        Livewire::test(OrphanedUploads::class)
+        Livewire::test(ManageStoreSettings::class)
             ->call('deleteFile', 'orphan.png');
 
         Storage::disk('uploads')->assertMissing('orphan.png');
@@ -69,7 +69,7 @@ class AtlasOrphanedUploadsTest extends TestCase
 
         Category::factory()->create(['icon_url' => 'uploads/icon.png']);
 
-        Livewire::test(OrphanedUploads::class)
+        Livewire::test(ManageStoreSettings::class)
             ->call('deleteAll');
 
         Storage::disk('uploads')->assertMissing('orphan.png');

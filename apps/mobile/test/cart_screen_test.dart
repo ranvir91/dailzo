@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:dailzo_mobile/models/cart.dart';
-import 'package:dailzo_mobile/models/product.dart';
-import 'package:dailzo_mobile/screens/cart_screen.dart';
+import 'package:dailzu_mobile/models/cart.dart';
+import 'package:dailzu_mobile/models/product.dart';
+import 'package:dailzu_mobile/screens/cart_screen.dart';
 
 Product _product(
   String id,

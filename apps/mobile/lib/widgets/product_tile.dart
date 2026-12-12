@@ -97,13 +97,6 @@ class ProductTile extends StatelessWidget {
   final VoidCallback onAddToCart;
   final bool isServiceable;
 
-  /// Pack-size variants ("Aata 10kg") carry this in variantLabel; a
-  /// standalone product only has the billing `unit` (PCS/KG/GM/...), which
-  /// isn't a real quantity like "100g" — there's no such field for those
-  /// yet, so this falls back to whatever's there rather than inventing one.
-  String get _quantityLabel =>
-      product.variantLabel.isNotEmpty ? product.variantLabel : product.unit;
-
   // Always sits above the image now (never overlapping it) — small and
   // compact so it doesn't eat into the tile's tight vertical budget.
   Widget _buildDiscountBadge() {
@@ -127,103 +120,103 @@ class ProductTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasDiscount = product.discountPercent > 0;
-    final quantityLabel = _quantityLabel;
 
     return GestureDetector(
       onTap: onTap,
       child: Card(
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: Colors.grey.shade200),
+        ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (hasDiscount) ...[
-                _buildDiscountBadge(),
-                const SizedBox(height: 3),
-              ],
-              ProductImageCarousel(
-                imageUrls: product.imageUrls,
-                borderRadius: 10,
+              // The discount badge sits pinned over the image's top-left
+              // corner (not stacked above it) — see the reference design.
+              Stack(
+                children: [
+                  ProductImageCarousel(
+                    imageUrls: product.imageUrls,
+                    borderRadius: 10,
+                  ),
+                  if (hasDiscount)
+                    Positioned(top: 4, left: 4, child: _buildDiscountBadge()),
+                ],
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 8),
               Text(
                 product.name,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                    fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.ink),
               ),
-              if (quantityLabel.isNotEmpty) ...[
-                const SizedBox(height: 1),
-                Text(
-                  quantityLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 9.5, color: Colors.grey.shade600),
-                ),
-              ],
+              // Pushes the price/Add row to the bottom of the tile — titles
+              // vary between 1 and 2 lines, but every tile in a grid row
+              // shares the same fixed height, so without this the row would
+              // land at a different vertical position per tile.
               const Spacer(),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
+              // Price (current, then struck-through original stacked below
+              // it) on the left, "Add" pinned to the right — not a
+              // full-width button underneath.
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // mrp, then the discounted price, each shrinking via
-                  // Flexible/ellipsis before this Row can overflow — the
-                  // tile sits in a 2-column grid, so its width is tight.
-                  if (hasDiscount) ...[
-                    Flexible(
-                      child: Text(
-                        '₹${product.originalPrice.toStringAsFixed(0)}',
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Colors.grey.shade600,
-                          decoration: TextDecoration.lineThrough,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '₹${product.currentPrice.toStringAsFixed(0)}',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              color: AppColors.ink),
                         ),
-                      ),
+                        if (hasDiscount)
+                          Text(
+                            '₹${product.originalPrice.toStringAsFixed(0)}',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Colors.grey.shade500,
+                              decoration: TextDecoration.lineThrough,
+                            ),
+                          ),
+                      ],
                     ),
-                    const SizedBox(width: 4),
-                  ],
-                  Flexible(
-                    child: Text(
-                      '₹${product.currentPrice.toStringAsFixed(0)}',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
-                          color: AppColors.ink),
+                  ),
+                  const SizedBox(width: 6),
+                  SizedBox(
+                    height: 28,
+                    child: ElevatedButton(
+                      onPressed: isServiceable ? onAddToCart : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: AppColors.onPrimary,
+                        disabledBackgroundColor: Colors.grey.shade300,
+                        disabledForegroundColor: Colors.grey.shade600,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20)),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                      child: Text(
+                        isServiceable ? 'Add' : 'Unavailable',
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11),
+                      ),
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 4),
-              SizedBox(
-                width: double.infinity,
-                height: 26,
-                child: OutlinedButton(
-                  onPressed: isServiceable ? onAddToCart : null,
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(
-                      color: isServiceable
-                          ? Theme.of(context).colorScheme.primary
-                          : Colors.grey,
-                    ),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                    padding: EdgeInsets.zero,
-                  ),
-                  child: Text(
-                    isServiceable ? 'ADD' : 'Unavailable',
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 10,
-                      color: isServiceable ? null : Colors.grey,
-                    ),
-                  ),
-                ),
               ),
             ],
           ),

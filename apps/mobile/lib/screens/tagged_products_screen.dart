@@ -105,6 +105,8 @@ class _TaggedProductsScreenState extends State<TaggedProductsScreen> {
                     crossAxisCount: 2,
                     mainAxisSpacing: 10,
                     crossAxisSpacing: 10,
+                    // Tall enough for a 2-line product name — see the same
+                    // note on the home page's grid.
                     childAspectRatio: 0.56,
                   ),
                   itemBuilder: (_, index) {

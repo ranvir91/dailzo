@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:dailzo_mobile/models/product.dart';
-import 'package:dailzo_mobile/screens/tagged_products_screen.dart';
+import 'package:dailzu_mobile/models/product.dart';
+import 'package:dailzu_mobile/screens/tagged_products_screen.dart';
 
 Product _product(String id, String name, List<String> tags) => Product(
       id: id,

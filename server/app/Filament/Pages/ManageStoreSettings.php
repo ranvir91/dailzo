@@ -2,7 +2,9 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\VisibleToSuperAdminOnly;
 use App\Models\StoreSetting;
+use App\Services\OrphanedUploadsService;
 use Filament\Forms\Components\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Section;
@@ -13,15 +15,18 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\View;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Support\Collection;
 
 class ManageStoreSettings extends Page implements HasForms
 {
     use InteractsWithForms;
+    use VisibleToSuperAdminOnly;
 
     protected static ?string $navigationIcon = 'heroicon-o-cog-6-tooth';
 
@@ -33,9 +38,19 @@ class ManageStoreSettings extends Page implements HasForms
 
     public ?array $data = [];
 
+    /** @var Collection<int, array{path: string, name: string, size: int, modifiedAt: int, url: string}> */
+    public Collection $orphans;
+
+    public static function canAccess(): bool
+    {
+        return static::isSuperAdmin();
+    }
+
     public function mount(): void
     {
         $s = StoreSetting::current();
+
+        $this->refresh();
 
         $this->form->fill([
             'delivery_charges' => $s->delivery_charges,
@@ -216,6 +231,23 @@ class ManageStoreSettings extends Page implements HasForms
                                             ->image()->disk('web')->directory('uploads')->visibility('public'),
                                     ]),
                             ]),
+
+                        // Server housekeeping — unrelated to any of the above,
+                        // but there's only ever been one of these (orphaned
+                        // uploads), so it doesn't need a page of its own.
+                        Tab::make('Server & storage')
+                            ->icon('heroicon-o-server')
+                            ->schema([
+                                Section::make('Optimize server')
+                                    ->description('Files in public/uploads that no product image or category icon references anymore. Safe to delete — the same check the uploads:prune-orphans command runs.')
+                                    ->schema([
+                                        View::make('filament.pages.partials.optimize-server')
+                                            ->viewData(fn () => [
+                                                'orphans' => $this->orphans,
+                                                'totalSize' => $this->getTotalSize(),
+                                            ]),
+                                    ]),
+                            ]),
                     ]),
             ])
             ->statePath('data');
@@ -226,5 +258,37 @@ class ManageStoreSettings extends Page implements HasForms
         StoreSetting::current()->update($this->form->getState());
 
         Notification::make()->success()->title('Store settings saved')->send();
+    }
+
+    public function refresh(): void
+    {
+        $this->orphans = app(OrphanedUploadsService::class)->find();
+    }
+
+    public function deleteFile(string $path): void
+    {
+        app(OrphanedUploadsService::class)->delete([$path]);
+
+        $this->refresh();
+
+        Notification::make()->title('File deleted')->success()->send();
+    }
+
+    public function deleteAll(): void
+    {
+        $count = app(OrphanedUploadsService::class)->delete($this->orphans->pluck('path')->all());
+
+        $this->refresh();
+
+        Notification::make()->title("Deleted {$count} orphaned file(s)")->success()->send();
+    }
+
+    public function getTotalSize(): string
+    {
+        $bytes = $this->orphans->sum('size');
+
+        return $bytes >= 1024 * 1024
+            ? number_format($bytes / (1024 * 1024), 1).' MB'
+            : number_format($bytes / 1024, 1).' KB';
     }
 }

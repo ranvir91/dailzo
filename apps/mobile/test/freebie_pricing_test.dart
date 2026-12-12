@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:dailzo_mobile/models/cart.dart';
-import 'package:dailzo_mobile/models/product.dart';
-import 'package:dailzo_mobile/services/freebie_pricing.dart';
+import 'package:dailzu_mobile/models/cart.dart';
+import 'package:dailzu_mobile/models/product.dart';
+import 'package:dailzu_mobile/services/freebie_pricing.dart';
 
 Product _product(
   String id,

@@ -1,7 +1,7 @@
-name: dailzo_mobile
+name: dailzu_mobile
 description: Flutter customer app for the Dailzu quick-commerce experience.
 publish_to: 'none'
-version: 1.0.0+6
+version: 1.0.10
 
 environment:
   sdk: '>=3.3.0 <4.0.0'

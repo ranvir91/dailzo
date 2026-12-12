@@ -29,6 +29,7 @@ class User extends Authenticatable implements FilamentUser
         'phone',
         'gender',
         'role',
+        'is_active',
         'password',
     ];
 
@@ -45,21 +46,40 @@ class User extends Authenticatable implements FilamentUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
+            'welcome_reward_shown_at' => 'datetime',
         ];
     }
 
     public function canAccessPanel(Panel $panel): bool
     {
         return match ($panel->getId()) {
-            'admin' => $this->role === 'ADMIN',
+            'admin' => $this->isAdmin() && $this->is_active,
             'octa' => $this->role === 'VENDOR' && ($this->vendorProfile?->is_active ?? false),
             default => false,
         };
     }
 
+    /**
+     * True for any backend staff account (superadmin or staff) — the broad
+     * "not a customer" check used by API-level admin gates (AdminOnly
+     * middleware, OrderController, UserController). See isSuperAdmin() for
+     * the narrower check that gates Atlas sections only the superadmin may
+     * see (Store settings, Admin management, Vendors, Delivery partners).
+     */
     public function isAdmin(): bool
     {
-        return $this->role === 'ADMIN';
+        return in_array($this->role, ['SUPERADMIN', 'STAFF'], true);
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === 'SUPERADMIN';
+    }
+
+    public function isStaff(): bool
+    {
+        return $this->role === 'STAFF';
     }
 
     public function vendorProfile()

@@ -1,5 +1,5 @@
-import 'package:dailzo_mobile/models/product.dart';
-import 'package:dailzo_mobile/models/sort_option.dart';
+import 'package:dailzu_mobile/models/product.dart';
+import 'package:dailzu_mobile/models/sort_option.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Product _product({

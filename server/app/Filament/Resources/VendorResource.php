@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\VisibleToSuperAdminOnly;
 use App\Filament\Resources\VendorResource\Pages;
 use App\Models\ServicePincode;
 use App\Models\Vendor;
@@ -16,6 +17,8 @@ use Illuminate\Validation\Rules\Unique;
 
 class VendorResource extends Resource
 {
+    use VisibleToSuperAdminOnly;
+
     protected static ?string $model = Vendor::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-building-storefront';
@@ -23,6 +26,11 @@ class VendorResource extends Resource
     protected static ?string $navigationGroup = 'People';
 
     protected static ?int $navigationSort = 2;
+
+    public static function canViewAny(): bool
+    {
+        return static::isSuperAdmin();
+    }
 
     public static function form(Form $form): Form
     {

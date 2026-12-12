@@ -18,6 +18,11 @@ class RevenueChart extends ChartWidget
 
     protected int|string|array $columnSpan = 'full';
 
+    public static function canView(): bool
+    {
+        return auth()->user()?->isSuperAdmin() ?? false;
+    }
+
     protected function getType(): string
     {
         return 'line';

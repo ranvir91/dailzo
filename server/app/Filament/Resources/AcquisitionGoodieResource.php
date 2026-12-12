@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\VisibleToSuperAdminOnly;
 use App\Filament\Resources\AcquisitionGoodieResource\Pages;
 use App\Models\AcquisitionGoodie;
 use Filament\Forms;
@@ -25,6 +26,8 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
  */
 class AcquisitionGoodieResource extends Resource
 {
+    use VisibleToSuperAdminOnly;
+
     protected static ?string $model = AcquisitionGoodie::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-gift';
@@ -34,6 +37,11 @@ class AcquisitionGoodieResource extends Resource
     protected static ?string $navigationLabel = 'Acquisition Goodies';
 
     private const SLOT_OPTIONS = [1 => 'Order 1', 2 => 'Order 2'];
+
+    public static function canViewAny(): bool
+    {
+        return static::isSuperAdmin();
+    }
 
     public static function form(Form $form): Form
     {

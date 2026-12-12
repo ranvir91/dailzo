@@ -54,9 +54,7 @@ class LogViewerAuth
             return [$user, $pass];
         }
 
-        $header = $request->server->get('HTTP_AUTHORIZATION')
-            ?? $request->server->get('REDIRECT_HTTP_AUTHORIZATION')
-            ?? '';
+        $header = $this->authorizationHeader($request);
 
         if (! str_starts_with($header, 'Basic ')) {
             return ['', ''];
@@ -68,5 +66,37 @@ class LogViewerAuth
         }
 
         return explode(':', $decoded, 2);
+    }
+
+    /**
+     * On a domain whose own .htaccess redirects into a subdirectory before
+     * Laravel's own .htaccess rewrites to index.php (the layout this app is
+     * deployed under on GoDaddy, see docs/deployment-godaddy.md), each
+     * internal Apache redirect prepends another "REDIRECT_" to every
+     * $_SERVER key — so the header can show up as REDIRECT_HTTP_AUTHORIZATION,
+     * REDIRECT_REDIRECT_HTTP_AUTHORIZATION, or deeper, depending on how many
+     * rewrites ran. getallheaders() (available for every SAPI, not just
+     * mod_apache, since PHP 7.3) reads the header the server actually
+     * received regardless of that nesting, so try it first; the $_SERVER
+     * scan below is a defensive fallback for hosts where even that is
+     * unavailable.
+     */
+    private function authorizationHeader(Request $request): string
+    {
+        if (function_exists('getallheaders')) {
+            foreach (getallheaders() as $name => $value) {
+                if (strcasecmp($name, 'Authorization') === 0) {
+                    return (string) $value;
+                }
+            }
+        }
+
+        foreach ($request->server->all() as $key => $value) {
+            if (preg_match('/^(?:REDIRECT_)*HTTP_AUTHORIZATION$/', $key)) {
+                return (string) $value;
+            }
+        }
+
+        return '';
     }
 }

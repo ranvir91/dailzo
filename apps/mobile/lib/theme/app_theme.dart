@@ -63,7 +63,8 @@ class AppTheme {
           textStyle: buttonTextStyle,
         ),
       ),
-      // Secondary actions: "Go to cart", "ADD" on a product tile.
+      // Secondary actions: "Go to cart". ("ADD" on a product tile is filled,
+      // not outlined — see ProductTile's own ElevatedButton.styleFrom.)
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
