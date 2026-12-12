@@ -583,6 +583,31 @@ class ApiService {
     );
   }
 
+  /// Null when there's no welcome coupon waiting to be revealed (already
+  /// shown, already redeemed, or nothing configured) — same "treat errors
+  /// as nothing to show" contract as fetchAcquisitionStatus.
+  Future<Coupon?> fetchPendingWelcomeReward() async {
+    try {
+      final json = await _request(
+          method: 'GET', path: '/rewards/welcome', authRequired: true);
+      final data = json['data'];
+      if (data is Map<String, dynamic> && data['coupon'] is Map<String, dynamic>) {
+        return Coupon.fromJson(data['coupon'] as Map<String, dynamic>);
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> revealWelcomeReward() async {
+    await _request(
+      method: 'POST',
+      path: '/rewards/welcome/reveal',
+      authRequired: true,
+    );
+  }
+
   Future<List<Offer>> fetchOffers() async {
     final json = await _request(method: 'GET', path: '/offers');
     final data = json['data'];

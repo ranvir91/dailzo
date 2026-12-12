@@ -49,6 +49,19 @@ class LogViewerTest extends TestCase
         ])->get('/logs')->assertOk();
     }
 
+    public function test_it_authorizes_via_a_doubly_redirected_authorization_header(): void
+    {
+        // On a domain whose own .htaccess redirects into a subdirectory
+        // before Laravel's own .htaccess rewrites to index.php, each
+        // internal Apache redirect prepends another REDIRECT_, so the
+        // header can arrive as REDIRECT_REDIRECT_HTTP_AUTHORIZATION.
+        config(['logging.viewer.username' => 'tester', 'logging.viewer.password' => 'secret']);
+
+        $this->withServerVariables([
+            'REDIRECT_REDIRECT_HTTP_AUTHORIZATION' => 'Basic '.base64_encode('tester:secret'),
+        ])->get('/logs')->assertOk();
+    }
+
     public function test_correct_credentials_show_the_requested_log_tail(): void
     {
         config(['logging.viewer.username' => 'tester', 'logging.viewer.password' => 'secret']);

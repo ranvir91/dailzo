@@ -29,6 +29,14 @@ class AtlasStoreSettingsTest extends TestCase
         $this->assertSame(4, StoreSetting::current()->max_product_images);
     }
 
+    public function test_a_staff_admin_cannot_access_store_settings(): void
+    {
+        $this->actingAs(User::factory()->staff()->create());
+
+        $this->assertFalse(ManageStoreSettings::canAccess());
+        $this->get(ManageStoreSettings::getUrl())->assertForbidden();
+    }
+
     public function test_max_product_images_can_be_changed_from_atlas(): void
     {
         Livewire::test(ManageStoreSettings::class)

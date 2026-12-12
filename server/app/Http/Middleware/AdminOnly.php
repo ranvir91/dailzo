@@ -17,7 +17,7 @@ class AdminOnly
     {
         $user = $request->user();
 
-        if (! $user || $user->role !== 'ADMIN') {
+        if (! $user || ! $user->isAdmin()) {
             return ApiResponse::error('Admin access required', ['Admin access required'], 403);
         }
 

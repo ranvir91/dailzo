@@ -42,6 +42,17 @@ class Coupon {
   bool get isExhaustedByUser =>
       perUserLimit != null && usedByUser >= perUserLimit!;
 
+  bool get isExpired => expiresAt != null && expiresAt!.isBefore(DateTime.now());
+
+  /// Whether this coupon could still be redeemed by the signed-in user —
+  /// ignores cart-specific checks (minOrderValue) since this is used for the
+  /// Rewards screen's available/used split, not a live checkout context.
+  bool isUsableForUser({required bool hasPriorOrders}) {
+    if (!isActive || isExpired || isExhaustedByUser) return false;
+    if (firstOrderOnly && hasPriorOrders) return false;
+    return true;
+  }
+
   factory Coupon.fromJson(Map<String, dynamic> json) {
     return Coupon(
       code: json['code']?.toString() ?? '',

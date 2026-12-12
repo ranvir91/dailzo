@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:dailzo_mobile/models/product.dart';
-import 'package:dailzo_mobile/widgets/freebie_unlocked_sheet.dart';
+import 'package:dailzu_mobile/models/product.dart';
+import 'package:dailzu_mobile/widgets/freebie_unlocked_sheet.dart';
 
 Product _product(String id, String name, {double freebiePrice = 1}) => Product(
       id: id,

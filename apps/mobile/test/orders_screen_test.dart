@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:dailzo_mobile/models/order.dart';
-import 'package:dailzo_mobile/screens/orders_screen.dart';
+import 'package:dailzu_mobile/models/order.dart';
+import 'package:dailzu_mobile/screens/orders_screen.dart';
 
 void main() {
   testWidgets('shows order number, status, payment method and total', (tester) async {

@@ -17,7 +17,7 @@ class ClientLogTest extends TestCase
 
         $this->postJson('/api/v1/logs/mobile', [
             'message' => 'Null check operator used on a null value',
-            'stack' => '#0 package:dailzo_mobile/main.dart',
+            'stack' => '#0 package:dailzu_mobile/main.dart',
             'app_version' => '1.2.3',
         ])
             ->assertOk()

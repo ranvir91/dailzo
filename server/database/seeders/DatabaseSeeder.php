@@ -42,7 +42,8 @@ class DatabaseSeeder extends Seeder
         // the panel) is left untouched on re-seed.
         User::firstOrCreate(['phone' => '9999999998'], [
             'name' => 'Admin',
-            'role' => 'ADMIN',
+            'role' => 'SUPERADMIN',
+            'is_active' => true,
             'email' => config('dailzo.seed_admin_email'),
             'password' => config('dailzo.seed_admin_password'),
         ]);

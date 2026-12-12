@@ -57,15 +57,20 @@ class AtlasUserListTest extends TestCase
             ->assertCanNotSeeTableRecords([$customer]);
     }
 
-    public function test_clearing_the_filter_shows_all_user_types(): void
+    public function test_clearing_the_filter_shows_every_user_type_except_admins(): void
     {
         $customer = User::factory()->create(['role' => 'CUSTOMER']);
+        // Admin/staff accounts are managed in their own resource
+        // (Administration > Admins) and never appear here at all — see
+        // UserResource::getEloquentQuery().
         $admin = User::factory()->admin()->create();
+        $staff = User::factory()->staff()->create();
         $vendorUser = Vendor::factory()->create()->user;
 
         Livewire::test(ListUsers::class)
             ->set('userType', null)
-            ->assertCanSeeTableRecords([$customer, $admin, $vendorUser]);
+            ->assertCanSeeTableRecords([$customer, $vendorUser])
+            ->assertCanNotSeeTableRecords([$admin, $staff]);
     }
 
     public function test_vendor_rows_reached_via_all_user_types_are_not_editable_from_here(): void

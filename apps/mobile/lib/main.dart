@@ -26,7 +26,9 @@ import 'screens/orders_screen.dart';
 import 'screens/product_detail_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/reward_reveal_screen.dart';
+import 'screens/rewards_screen.dart';
 import 'screens/tagged_products_screen.dart';
+import 'screens/welcome_reward_screen.dart';
 import 'services/api_service.dart';
 import 'services/crash_reporter.dart';
 import 'services/freebie_pricing.dart';
@@ -181,6 +183,9 @@ class _HomeScreenState extends State<HomeScreen> {
   // already open across repeated _loadData() calls (e.g. pull-to-refresh)
   // — mirrors _freebieSheetOpen above.
   bool _rewardRevealOpen = false;
+  Coupon? _pendingWelcomeReward;
+  // Mirrors _rewardRevealOpen, for WelcomeRewardScreen.
+  bool _welcomeRevealOpen = false;
 
   @override
   void initState() {
@@ -325,6 +330,9 @@ class _HomeScreenState extends State<HomeScreen> {
         authenticated
             ? ApiService.instance.fetchAcquisitionStatus()
             : Future.value(null),
+        authenticated
+            ? ApiService.instance.fetchPendingWelcomeReward()
+            : Future.value(null),
       ]);
       if (!mounted) return;
       final pincodes = results[8] as List<ServiceablePincode>;
@@ -349,6 +357,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _serviceablePincodes = pincodes;
         _offers = results[10] as List<Offer>;
         _acquisitionStatus = results[11] as AcquisitionStatus?;
+        _pendingWelcomeReward = results[12] as Coupon?;
         _minOrderValueEnabled = storeSettings.minOrderValueEnabled;
         _minOrderValue = storeSettings.minOrderValue;
         _deliveryCharges = storeSettings.deliveryCharges;
@@ -359,6 +368,7 @@ class _HomeScreenState extends State<HomeScreen> {
       });
       _checkFreebieUnlocks();
       _checkAcquisitionReward();
+      _checkWelcomeReward();
       await _resolveMissingCartProducts();
     } catch (error) {
       if (!mounted) return;
@@ -434,6 +444,19 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => RewardRevealScreen(reward: reward)))
         .whenComplete(() => _rewardRevealOpen = false);
+  }
+
+  /// Same guard/reveal-once shape as _checkAcquisitionReward(), for the
+  /// admin-created WELCOME coupon — see WelcomeRewardScreen.
+  void _checkWelcomeReward() {
+    if (_welcomeRevealOpen) return;
+    final coupon = _pendingWelcomeReward;
+    if (coupon == null) return;
+
+    _welcomeRevealOpen = true;
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => WelcomeRewardScreen(coupon: coupon)))
+        .whenComplete(() => _welcomeRevealOpen = false);
   }
 
   Future<void> _refreshCart() async {
@@ -826,6 +849,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           case 'addresses':
                             _openProfile(section: ProfileSection.addresses);
                             break;
+                          case 'rewards':
+                            _openRewards();
+                            break;
                           case 'orders':
                             _selectTab(3);
                             break;
@@ -848,6 +874,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: ListTile(
                             leading: Icon(Icons.location_on_outlined),
                             title: Text('My addresses'),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'rewards',
+                          child: ListTile(
+                            leading: Icon(Icons.card_giftcard_outlined),
+                            title: Text('Rewards'),
                             contentPadding: EdgeInsets.zero,
                           ),
                         ),
@@ -1028,16 +1062,14 @@ class _HomeScreenState extends State<HomeScreen> {
       ..._categories
     ];
     return ColoredBox(
-      color: Theme.of(context).colorScheme.surface,
+      color: AppColors.searchBarBackground,
       child: ListView.builder(
         padding: const EdgeInsets.symmetric(vertical: 10),
         itemCount: categories.length,
         itemBuilder: (context, index) {
           final category = categories[index];
           final selected = _selectedCategoryId == category.id;
-          final color = selected
-              ? Theme.of(context).colorScheme.primary
-              : Colors.grey.shade700;
+          final color = selected ? AppColors.primary : Colors.grey.shade600;
           return GestureDetector(
             onTap: () {
               setState(() => _selectedCategoryId = category.id);
@@ -1045,10 +1077,17 @@ class _HomeScreenState extends State<HomeScreen> {
             },
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-              color: selected
-                  ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.4)
-                  : null,
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+              // The active-tab stripe on the left edge — matches the
+              // selected-category indicator in the reference design.
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(
+                    color: selected ? AppColors.primary : Colors.transparent,
+                    width: 3,
+                  ),
+                ),
+              ),
               child: Column(
                 children: [
                   Container(
@@ -1056,13 +1095,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     height: 44,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(5),
-                      color: selected
-                          ? Theme.of(context).colorScheme.primaryContainer
-                          : Theme.of(context).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12),
+                      color: Colors.white,
+                      // No border once selected — the left-edge stripe +
+                      // colored icon/label already carry the selected state,
+                      // and an orange ring around the icon box read as messy.
+                      border: selected
+                          ? null
+                          : Border.all(color: Colors.grey.shade300),
                     ),
                     child: _buildCategoryVisual(category,
-                        size: category.iconUrl.isEmpty ? 22 : 44, color: color),
+                        size: category.iconUrl.isEmpty ? 20 : 44, color: color),
                   ),
                   const SizedBox(height: 5),
                   Text(
@@ -1164,30 +1207,43 @@ class _HomeScreenState extends State<HomeScreen> {
               controller: _homeScrollController,
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
               children: [
-                TextField(
-                  controller: _searchController,
-                  decoration: InputDecoration(
-                    hintText: _isListening
-                        ? 'Listening...'
-                        : 'Search "Healthy snacks"',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _isListening ? Icons.mic : Icons.mic_none,
-                        color: _isListening
-                            ? Theme.of(context).colorScheme.primary
-                            : null,
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _searchController,
+                        decoration: InputDecoration(
+                          hintText: _isListening
+                              ? 'Listening...'
+                              : 'Search "Healthy snacks"',
+                          hintStyle: TextStyle(color: AppColors.ink.withValues(alpha: 0.45)),
+                          prefixIcon: const Icon(Icons.search, color: AppColors.primary),
+                          filled: true,
+                          fillColor: AppColors.searchBarBackground,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(28),
+                              borderSide: BorderSide.none),
+                        ),
+                        onChanged: _onSearchChanged,
                       ),
-                      tooltip: 'Voice search',
-                      onPressed: _toggleVoiceSearch,
                     ),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none),
-                  ),
-                  onChanged: _onSearchChanged,
+                    const SizedBox(width: 8),
+                    Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.primary, width: 1.4),
+                      ),
+                      child: IconButton(
+                        icon: Icon(
+                          _isListening ? Icons.mic : Icons.mic_none,
+                          color: AppColors.primary,
+                        ),
+                        tooltip: 'Voice search',
+                        onPressed: _toggleVoiceSearch,
+                      ),
+                    ),
+                  ],
                 ),
                 if (_acquisitionStatus?.bannerMessage != null) ...[
                   const SizedBox(height: 10),
@@ -1224,6 +1280,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       crossAxisCount: 2,
                       mainAxisSpacing: 10,
                       crossAxisSpacing: 10,
+                      // Tall enough for a 2-line product name without the
+                      // price/Add row overflowing below the Add button.
                       childAspectRatio: 0.56,
                     ),
                     itemBuilder: (_, index) {
@@ -1517,6 +1575,16 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (!mounted) return;
     await _loadData();
+  }
+
+  Future<void> _openRewards() async {
+    final ok = await _ensureLoggedIn(message: 'Login to view your rewards.');
+    if (!ok || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RewardsScreen(coupons: _coupons, hasPriorOrders: _orders.isNotEmpty),
+      ),
+    );
   }
 
   Future<void> _handleLogoutMenuTap() async {

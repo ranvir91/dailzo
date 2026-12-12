@@ -1,4 +1,4 @@
-import 'package:dailzo_mobile/models/order.dart';
+import 'package:dailzu_mobile/models/order.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

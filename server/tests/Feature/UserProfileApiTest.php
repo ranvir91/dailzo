@@ -71,6 +71,32 @@ class UserProfileApiTest extends TestCase
             ->assertJsonPath('data.name', 'Updated by admin');
     }
 
+    public function test_a_superadmin_can_change_a_users_role(): void
+    {
+        $superAdmin = User::factory()->admin()->create();
+        $user = User::factory()->create(['role' => 'CUSTOMER']);
+
+        $this->actingAsUser($superAdmin)
+            ->patchJson("/api/v1/users/{$user->id}", ['role' => 'STAFF'])
+            ->assertOk()
+            ->assertJsonPath('data.role', 'STAFF');
+
+        $this->assertSame('STAFF', $user->fresh()->role);
+    }
+
+    public function test_a_staff_admin_cannot_escalate_a_users_role_to_superadmin(): void
+    {
+        $staff = User::factory()->staff()->create();
+        $user = User::factory()->create(['role' => 'CUSTOMER']);
+
+        $this->actingAsUser($staff)
+            ->patchJson("/api/v1/users/{$user->id}", ['role' => 'SUPERADMIN'])
+            ->assertOk()
+            ->assertJsonPath('data.role', 'CUSTOMER');
+
+        $this->assertSame('CUSTOMER', $user->fresh()->role);
+    }
+
     public function test_a_user_cannot_delete_their_own_account(): void
     {
         $user = User::factory()->admin()->create();

@@ -1,9 +1,4 @@
-<x-filament-panels::page>
-    <p class="text-sm text-gray-500 dark:text-gray-400">
-        Files in <code>public/uploads</code> that no product image or category icon references.
-        Safe to delete — the same check the <code>uploads:prune-orphans</code> command runs.
-    </p>
-
+<div>
     @if ($orphans->isEmpty())
         <div class="rounded-lg border border-dashed border-gray-300 p-8 text-center text-gray-500 dark:border-gray-600 dark:text-gray-400">
             No orphaned files found.
@@ -11,7 +6,7 @@
     @else
         <div class="flex items-center justify-between">
             <p class="text-sm font-medium text-gray-700 dark:text-gray-200">
-                {{ $orphans->count() }} orphaned file(s) &middot; {{ $this->getTotalSize() }}
+                {{ $orphans->count() }} orphaned file(s) &middot; {{ $totalSize }}
             </p>
 
             <x-filament::button
@@ -23,7 +18,7 @@
             </x-filament::button>
         </div>
 
-        <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        <div class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             @foreach ($orphans as $file)
                 <div wire:key="orphan-{{ $file['path'] }}" class="flex flex-col gap-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
                     <img
@@ -56,4 +51,4 @@
             @endforeach
         </div>
     @endif
-</x-filament-panels::page>
+</div>
