@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\VisibleToSuperAdminOnly;
 use App\Filament\Resources\ServicePincodeResource\Pages;
 use App\Models\ServicePincode;
 use Filament\Forms;
@@ -12,6 +13,8 @@ use Filament\Tables\Table;
 
 class ServicePincodeResource extends Resource
 {
+    use VisibleToSuperAdminOnly;
+
     protected static ?string $model = ServicePincode::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-map-pin';
@@ -19,6 +22,11 @@ class ServicePincodeResource extends Resource
     protected static ?string $navigationGroup = 'Settings';
 
     protected static ?string $modelLabel = 'serviceable pincode';
+
+    public static function canViewAny(): bool
+    {
+        return static::isSuperAdmin();
+    }
 
     public static function form(Form $form): Form
     {

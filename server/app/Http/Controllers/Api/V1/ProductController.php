@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\StoreSetting;
 use App\Support\ApiResponse;
 use App\Support\CatalogCache;
 use App\Support\UploadPath;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -15,25 +17,221 @@ use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
+    private const PER_PAGE = 20;
+
+    /** Memoized per request — see maxProductImages(). */
+    private ?int $maxProductImages = null;
+
+    private const DISCOUNT_SQL = 'CASE WHEN discounted_price IS NOT NULL AND discounted_price > 0 '
+        . 'AND discounted_price < price THEN ((price - discounted_price) / price) ELSE 0 END';
+
     public function index(Request $request): JsonResponse
     {
-        // Cached (invalidated from Product/Category/Brand model events, see
-        // CatalogCache) so a basic shared-hosting DB connection pool isn't
-        // hit on every app open — the 10-minute TTL is just a backstop in
-        // case a write happens outside Eloquent (e.g. tinker/raw SQL).
-        $products = Cache::remember(CatalogCache::PRODUCTS, now()->addMinutes(10), function () {
+        $page = max(1, (int) $request->integer('page', 1));
+        $categoryId = trim((string) $request->query('category', ''));
+        $search = trim((string) $request->query('search', ''));
+        $tag = trim((string) $request->query('tag', ''));
+        $excludeId = trim((string) $request->query('exclude', ''));
+        $sort = trim((string) $request->query('sort', 'recommended'));
+        // Bypasses pagination entirely — used only by the app's freebie-unlock
+        // check (see _checkFreebieUnlocks in main.dart), which needs every
+        // freebie-flagged product regardless of which catalog page is loaded.
+        // Freebie products are a handful of curated promo items, never
+        // anywhere near page-size, so an unpaginated query here is safe.
+        $onlyFreebies = $request->boolean('onlyFreebies');
+
+        // The home screen's very first paint (before any category/search/sort
+        // filter has been touched) is the one request shape that still needs
+        // to be instant and offline-tolerant — see ApiService._fetchCachedBody
+        // on the client. Every other combination (a category tap, typing in
+        // search, picking a sort, "similar products", tag-filtered offers)
+        // bypasses the cache and hits the DB directly, same as Orders'
+        // forPage() pagination below: no COUNT query, the client just infers
+        // "more pages" from getting a full page back.
+        $isDefaultQuery = $page === 1 && $categoryId === '' && $search === ''
+            && $tag === '' && $excludeId === '' && $sort === 'recommended' && ! $onlyFreebies;
+
+        $fetch = function () use ($page, $categoryId, $search, $tag, $excludeId, $sort, $onlyFreebies) {
             // Variant children (parent_id set — e.g. "Aata 10kg" under "Aata
             // 5kg") are hidden from the main catalog listing: the app surfaces
             // them as a pack-size picker on the parent's own detail page
             // instead (see show() below), not as separate catalog entries.
-            return Product::active()->whereNull('parent_id')->with(['category', 'brand'])
-                ->withCount('variants')
-                ->orderBy('sort_order')
-                ->orderByDesc('created_at')
-                ->get();
-        });
+            $query = Product::active()->whereNull('parent_id')->with(['category', 'brand'])
+                ->withCount('variants');
 
-        return ApiResponse::cached($products, $request, 'Products fetched successfully');
+            if ($categoryId !== '') {
+                $query->where('category_id', $categoryId);
+            }
+            if ($excludeId !== '') {
+                $query->where('id', '!=', $excludeId);
+            }
+            if ($search !== '') {
+                $query->where(fn ($q) => $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%"));
+            }
+            if ($tag !== '') {
+                // tags is a JSON array of plain strings (see Product::casts) —
+                // a lowercased LIKE on the raw JSON mirrors Product::hasTag's
+                // case-insensitive membership check closely enough for this.
+                $query->whereRaw('LOWER(tags) LIKE ?', ['%"' . strtolower($tag) . '"%']);
+            }
+            if ($onlyFreebies) {
+                $query->where('is_freebie', true);
+            }
+
+            $this->applySort($query, $sort);
+
+            return $onlyFreebies ? $query->get() : $query->forPage($page, self::PER_PAGE)->get();
+        };
+
+        // Cached (invalidated from Product/Category/Brand model events, see
+        // CatalogCache) so a basic shared-hosting DB connection pool isn't
+        // hit on every app open — the 10-minute TTL is just a backstop in
+        // case a write happens outside Eloquent (e.g. tinker/raw SQL).
+        $products = $isDefaultQuery
+            ? Cache::remember(CatalogCache::PRODUCTS, now()->addMinutes(10), $fetch)
+            : $fetch();
+
+        $presented = $products->map(fn (Product $product) => $this->presentProduct($product));
+
+        if (! $isDefaultQuery) {
+            return ApiResponse::success($presented, 'Products fetched successfully');
+        }
+
+        return ApiResponse::cached($presented, $request, 'Products fetched successfully');
+    }
+
+    /**
+     * Explicitly allow-lists the keys the catalog listing/detail response
+     * actually needs — deliberately NOT done via Eloquent's `$hidden`
+     * (tried once, reverted): Filament's EditAction/EditRecord populate
+     * their forms from `$record->attributesToArray()`, which honors
+     * `$hidden` too, so hiding e.g. `stock`/`brand_id` on the model itself
+     * silently nulled them out on every Atlas product edit. Building the
+     * array here instead leaves the model's own serialization untouched,
+     * so Atlas keeps working, and the public/API shape is still trimmed.
+     * itemType/categoryId are dropped — nothing in the app reads itemType,
+     * and categoryId's only consumer (product_detail_screen.dart's
+     * "similar products" fetch) now calls the dedicated similar() endpoint
+     * above instead, which resolves the category server-side.
+     */
+    private function presentProduct(Product $product): array
+    {
+        $data = [
+            'id' => $product->id,
+            'name' => $product->name,
+            'description' => $product->description,
+            'sku' => $product->sku,
+            'unit' => $product->unit,
+            'parentId' => $product->parent_id,
+            'variantLabel' => $product->variant_label,
+            'price' => $product->price,
+            'discountedPrice' => $product->discounted_price,
+            'tags' => $product->tags,
+            'images' => array_slice($product->images ?? [], 0, $this->maxProductImages()),
+            'sortOrder' => $product->sort_order,
+            'isActive' => $product->is_active,
+            'isBestSeller' => $product->is_best_seller,
+            'isLatest' => $product->is_latest,
+            'isFreebie' => $product->is_freebie,
+            'freebiePrice' => $product->freebie_price,
+            'freebieMinOrderValue' => $product->freebie_min_order_value,
+            'variantsCount' => $this->variantsCount($product),
+            'taxRate' => $product->tax_rate,
+            'basePrice' => $product->base_price,
+            'taxAmount' => $product->tax_amount,
+            'hasVariants' => $product->has_variants,
+            'displayName' => $product->display_name,
+            'category' => $this->presentCategory($product->category),
+            'brand' => $product->brand ? ['name' => $product->brand->name] : null,
+        ];
+
+        if ($product->relationLoaded('variants')) {
+            $data['variants'] = $product->variants
+                ->map(fn (Product $variant) => $this->presentProduct($variant))
+                ->all();
+        }
+
+        return $data;
+    }
+
+    /**
+     * Some products carry 6+ images (see StoreSetting::max_product_images,
+     * Atlas > Settings > Catalog performance) — this only trims what's sent
+     * in the API response; Atlas itself still reads $product->images
+     * directly (unaffected) so every image stays editable there.
+     */
+    private function maxProductImages(): int
+    {
+        return $this->maxProductImages ??= max(1, (int) StoreSetting::current()->max_product_images);
+    }
+
+    private function variantsCount(Product $product): int
+    {
+        if (array_key_exists('variants_count', $product->getAttributes())) {
+            return (int) $product->getAttributes()['variants_count'];
+        }
+
+        return $product->relationLoaded('variants')
+            ? $product->variants->count()
+            : $product->variants()->count();
+    }
+
+    private function presentCategory(?Category $category): ?array
+    {
+        return $category ? ['name' => $category->name, 'sortOrder' => $category->sort_order] : null;
+    }
+
+    /**
+     * Mirrors ProductSortOption/sortProducts() on the client (see
+     * sort_option.dart) — "latest"/"bestSeller" push flagged products first
+     * via orderByDesc on the boolean flag, falling through to the same
+     * sort_order/created_at tiebreak "recommended" uses so paging stays
+     * stable (no duplicate/skipped rows across pages from ties).
+     */
+    private function applySort(Builder $query, string $sort): void
+    {
+        match ($sort) {
+            'priceLowToHigh' => $query->orderBy('price'),
+            'priceHighToLow' => $query->orderByDesc('price'),
+            'nameAToZ' => $query->orderBy('name'),
+            'nameZToA' => $query->orderByDesc('name'),
+            'latest' => $query->orderByDesc('is_latest'),
+            'bestSeller' => $query->orderByDesc('is_best_seller'),
+            'discountLowToHigh' => $query->orderByRaw(self::DISCOUNT_SQL . ' ASC'),
+            'discountHighToLow' => $query->orderByRaw(self::DISCOUNT_SQL . ' DESC'),
+            default => null,
+        };
+
+        $query->orderBy('sort_order')->orderByDesc('created_at');
+    }
+
+    /**
+     * Other products in the same category, resolved server-side from this
+     * product's own id — the client no longer carries categoryId (trimmed
+     * from presentProduct() below), so it can't look this up itself the
+     * way it used to (passing its own categoryId into the `category`
+     * filter on index()).
+     */
+    public function similar(string $id): JsonResponse
+    {
+        $product = Product::active()->find($id);
+        if (! $product) {
+            return ApiResponse::success([], 'Product not found');
+        }
+
+        $similar = Product::active()->whereNull('parent_id')
+            ->with(['category', 'brand'])->withCount('variants')
+            ->where('category_id', $product->category_id)
+            ->where('id', '!=', $product->id)
+            ->orderBy('sort_order')->orderByDesc('created_at')
+            ->limit(12)
+            ->get();
+
+        return ApiResponse::success(
+            $similar->map(fn (Product $p) => $this->presentProduct($p)),
+            'Similar products fetched successfully',
+        );
     }
 
     public function show(string $id): JsonResponse
@@ -43,7 +241,7 @@ class ProductController extends Controller
             ->find($id);
 
         return ApiResponse::success(
-            $product,
+            $product ? $this->presentProduct($product) : null,
             $product ? 'Product fetched successfully' : 'Product not found',
         );
     }

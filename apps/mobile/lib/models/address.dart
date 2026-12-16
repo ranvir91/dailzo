@@ -6,6 +6,9 @@ class Address {
     required this.city,
     required this.pincode,
     required this.isDefault,
+    this.latitude,
+    this.longitude,
+    this.mapsLink,
   });
 
   final String id;
@@ -14,6 +17,11 @@ class Address {
   final String city;
   final String pincode;
   final bool isDefault;
+  final double? latitude;
+  final double? longitude;
+  final String? mapsLink;
+
+  bool get hasLocation => latitude != null && longitude != null;
 
   String get displayLine => '$line1, $city $pincode';
 
@@ -25,6 +33,9 @@ class Address {
       city: json['city']?.toString() ?? '',
       pincode: json['pincode']?.toString() ?? '',
       isDefault: json['isDefault'] == true,
+      latitude: double.tryParse(json['latitude']?.toString() ?? ''),
+      longitude: double.tryParse(json['longitude']?.toString() ?? ''),
+      mapsLink: json['mapsLink']?.toString(),
     );
   }
 }

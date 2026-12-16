@@ -26,9 +26,12 @@ class CouponController extends Controller
      */
     public function index(): JsonResponse
     {
-        $coupons = Coupon::active()->orderByDesc('created_at')->get();
-
         $user = Auth::guard('sanctum')->user();
+
+        $coupons = Coupon::active()
+            ->where(fn ($q) => $q->whereNull('issued_to_user_id')->orWhere('issued_to_user_id', $user?->id))
+            ->orderByDesc('created_at')
+            ->get();
         $usageCounts = $user
             ? CouponUsage::where('user_id', $user->id)
                 ->whereIn('coupon_id', $coupons->pluck('id'))

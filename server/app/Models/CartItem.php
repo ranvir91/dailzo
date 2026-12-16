@@ -15,6 +15,9 @@ class CartItem extends Model
         'quantity',
     ];
 
+    /** cart_id is redundant (already nested under its cart) — never read by the app. */
+    protected $hidden = ['cart_id', 'created_at', 'updated_at'];
+
     protected function casts(): array
     {
         return [

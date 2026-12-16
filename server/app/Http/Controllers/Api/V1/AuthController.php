@@ -66,9 +66,18 @@ class AuthController extends Controller
         $accessToken = $user->createToken('mobile')->plainTextToken;
 
         return ApiResponse::success(
-            ['user' => $user, 'accessToken' => $accessToken],
+            ['user' => $this->presentUser($user), 'accessToken' => $accessToken],
             'Token refreshed successfully',
         );
+    }
+
+    /** emailVerifiedAt isn't read by the app from this response — trimmed here only (not users/me, which keeps it). */
+    private function presentUser(User $user): array
+    {
+        $data = $user->toArray();
+        unset($data['emailVerifiedAt']);
+
+        return $data;
     }
 
     private function authenticate(Request $request, string $message): JsonResponse
@@ -100,7 +109,7 @@ class AuthController extends Controller
         ]);
 
         return [
-            'user' => $user,
+            'user' => $this->presentUser($user),
             'accessToken' => $user->createToken('mobile')->plainTextToken,
             'refreshToken' => $refreshToken,
         ];

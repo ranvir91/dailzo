@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\VisibleToSuperAdminOnly;
 use App\Filament\Resources\DeliveryPartnerResource\Pages;
 use App\Models\DeliveryPartner;
 use App\Models\Vendor;
@@ -16,6 +17,8 @@ use Illuminate\Validation\Rules\Unique;
 
 class DeliveryPartnerResource extends Resource
 {
+    use VisibleToSuperAdminOnly;
+
     protected static ?string $model = DeliveryPartner::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-truck';
@@ -23,6 +26,11 @@ class DeliveryPartnerResource extends Resource
     protected static ?string $navigationGroup = 'People';
 
     protected static ?int $navigationSort = 3;
+
+    public static function canViewAny(): bool
+    {
+        return static::isSuperAdmin();
+    }
 
     public static function form(Form $form): Form
     {

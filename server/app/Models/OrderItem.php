@@ -19,12 +19,14 @@ class OrderItem extends Model
     ];
 
     /**
-     * basePrice/taxAmount are computed from this row's own snapshotted
-     * price/tax_rate (set once at order time — see OrderController::store),
-     * never the product's current category rate, so a past invoice stays
-     * correct even if the category's tax_rate changes later.
+     * basePrice/taxAmount (below) are computed from this row's own
+     * snapshotted price/tax_rate (set once at order time — see
+     * OrderController::store), never the product's current category rate,
+     * so a past invoice stays correct even if the category's tax_rate
+     * changes later. Not appended to the API response — neither app reads
+     * them there; InvoiceService's PDF still calls the accessors directly.
      */
-    protected $appends = ['base_price', 'tax_amount'];
+    protected $hidden = ['order_id', 'tax_rate', 'mrp', 'created_at', 'updated_at'];
 
     protected function casts(): array
     {

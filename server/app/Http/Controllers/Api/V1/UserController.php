@@ -50,7 +50,7 @@ class UserController extends Controller
             'email' => ['sometimes', 'nullable', 'email'],
             'phone' => ['sometimes', 'string', 'filled'],
             'gender' => ['sometimes', 'nullable', 'string'],
-            'role' => ['sometimes', Rule::in(['CUSTOMER', 'ADMIN'])],
+            'role' => ['sometimes', Rule::in(['CUSTOMER', 'SUPERADMIN', 'STAFF'])],
         ]);
 
         foreach (['name', 'gender'] as $field) {
@@ -64,8 +64,11 @@ class UserController extends Controller
         if (array_key_exists('phone', $data)) {
             $user->phone = trim($data['phone']);
         }
-        // Only an admin may change a role; a non-admin self-update keeps its role.
-        if (array_key_exists('role', $data) && $request->user()->isAdmin()) {
+        // Granting/revoking admin-tier access is a superadmin-only action
+        // (see the dedicated Atlas Admin resource) — a plain STAFF admin
+        // calling this generic endpoint must not be able to escalate anyone
+        // to SUPERADMIN (or itself stay admin after being demoted).
+        if (array_key_exists('role', $data) && $request->user()->isSuperAdmin()) {
             $user->role = $data['role'];
         }
 

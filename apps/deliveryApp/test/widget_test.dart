@@ -10,6 +10,7 @@ void main() {
     await tester.pumpWidget(const DailzoPartnerApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Dailzo Partner'), findsOneWidget);
+    // Shown twice by design: once in the header, once in the footer.
+    expect(find.text('Dailzu Partner'), findsNWidgets(2));
   });
 }

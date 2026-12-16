@@ -34,12 +34,12 @@ return [
     'templates' => [
 
         'otp' => [
-            'text' => 'Your Dailzo login OTP is {otp}. Valid for {minutes} minutes. Do not share this OTP with anyone. \n Team Dailzo',
+            'text' => 'Your Dailzu App login OTP is {otp}. Valid for {minutes} minutes. Do not share this OTP with anyone. \n Team Dailzu',
             'dlt_template_id' => env('SMS_DLT_TEMPLATE_OTP'),
         ],
 
         'order_placed' => [
-            'text' => 'Your Dailzo order #{orderId} has been placed successfully. Order total: Rs.{total}. Track it in the app.',
+            'text' => 'Your Dailzu order #{orderId} has been placed successfully. Order total: Rs.{total}. Track it in the app.',
             'dlt_template_id' => env('SMS_DLT_TEMPLATE_ORDER_PLACED'),
         ],
 
@@ -47,32 +47,32 @@ return [
         // login OTP, different use) — the customer reads it out to the
         // delivery partner on handover; see PartnerOrderController::updateStatus().
         'order_out_for_delivery' => [
-            'text' => 'Your Dailzo order #{orderId} is out for delivery. Share OTP {otp} with the delivery partner to confirm receipt.',
+            'text' => 'Your Dailzu order #{orderId} is out for delivery. Share OTP {otp} with the delivery partner to confirm receipt.',
             'dlt_template_id' => env('SMS_DLT_TEMPLATE_ORDER_OUT_FOR_DELIVERY'),
         ],
 
         'order_delivered' => [
-            'text' => 'Your Dailzo order #{orderId} has been delivered. Thank you for shopping with Dailzo!',
+            'text' => 'Your Dailzu order #{orderId} has been delivered. Thank you for shopping with Dailzu!',
             'dlt_template_id' => env('SMS_DLT_TEMPLATE_ORDER_DELIVERED'),
         ],
 
         'acquisition_milestone_unlocked' => [
-            'text' => 'Great news! Your surprise reward for milestone {milestone} is ready. Open the Dailzo app to reveal it.',
+            'text' => 'Great news! Your surprise reward for milestone {milestone} is ready. Open the Dailzu app to reveal it.',
             'dlt_template_id' => env('SMS_DLT_TEMPLATE_ACQUISITION_MILESTONE_UNLOCKED'),
         ],
 
         'acquisition_coupon_issued' => [
-            'text' => 'Congratulations! You have earned a Rs.{amount} reward. Use code {code} on your next Dailzo order.',
+            'text' => 'Congratulations! You have earned a Rs.{amount} reward. Use code {code} on your next Dailzu order.',
             'dlt_template_id' => env('SMS_DLT_TEMPLATE_ACQUISITION_COUPON_ISSUED'),
         ],
 
         'acquisition_order2_reminder' => [
-            'text' => 'Your next Dailzo order unlocks a surprise gift! Order now to claim it before the offer ends.',
+            'text' => 'Your next Dailzu order unlocks a surprise gift! Order now to claim it before the offer ends.',
             'dlt_template_id' => env('SMS_DLT_TEMPLATE_ACQUISITION_ORDER2_REMINDER'),
         ],
 
         'acquisition_order3_reminder' => [
-            'text' => 'Last chance! Place one more Dailzo order now to unlock your final reward.',
+            'text' => 'Last chance! Place one more Dailzu order now to unlock your final reward.',
             'dlt_template_id' => env('SMS_DLT_TEMPLATE_ACQUISITION_ORDER3_REMINDER'),
         ],
 

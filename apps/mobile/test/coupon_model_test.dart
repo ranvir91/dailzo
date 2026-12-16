@@ -1,4 +1,4 @@
-import 'package:dailzo_mobile/models/coupon.dart';
+import 'package:dailzu_mobile/models/coupon.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -70,5 +70,67 @@ void main() {
     });
 
     expect(coupon.isActive, isFalse);
+  });
+
+  group('Coupon.isExpired', () {
+    test('false when expiresAt is absent', () {
+      final coupon = Coupon.fromJson({'code': 'FLAT100', 'discount': '100', 'type': 'FIXED'});
+
+      expect(coupon.isExpired, isFalse);
+    });
+
+    test('true once expiresAt is in the past', () {
+      final coupon = Coupon.fromJson({
+        'code': 'FLAT100',
+        'discount': '100',
+        'type': 'FIXED',
+        'expiresAt': DateTime.now().subtract(const Duration(days: 1)).toIso8601String(),
+      });
+
+      expect(coupon.isExpired, isTrue);
+    });
+  });
+
+  group('Coupon.isUsableForUser', () {
+    test('true for a plain active coupon', () {
+      final coupon = Coupon.fromJson({'code': 'WELCOME', 'discount': '50', 'type': 'FIXED'});
+
+      expect(coupon.isUsableForUser(hasPriorOrders: false), isTrue);
+    });
+
+    test('false once inactive', () {
+      final coupon = Coupon.fromJson({
+        'code': 'WELCOME',
+        'discount': '50',
+        'type': 'FIXED',
+        'isActive': false,
+      });
+
+      expect(coupon.isUsableForUser(hasPriorOrders: false), isFalse);
+    });
+
+    test('false once exhausted by the user', () {
+      final coupon = Coupon.fromJson({
+        'code': 'WELCOME',
+        'discount': '50',
+        'type': 'FIXED',
+        'perUserLimit': 1,
+        'usedByUser': 1,
+      });
+
+      expect(coupon.isUsableForUser(hasPriorOrders: false), isFalse);
+    });
+
+    test('false when firstOrderOnly and the user already has orders', () {
+      final coupon = Coupon.fromJson({
+        'code': 'WELCOME',
+        'discount': '50',
+        'type': 'FIXED',
+        'firstOrderOnly': true,
+      });
+
+      expect(coupon.isUsableForUser(hasPriorOrders: true), isFalse);
+      expect(coupon.isUsableForUser(hasPriorOrders: false), isTrue);
+    });
   });
 }

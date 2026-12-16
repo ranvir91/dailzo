@@ -121,9 +121,49 @@ class OrderController extends Controller
 
         $this->acquisition->assignGoodieForPacking($order);
 
-        return ApiResponse::success($order->load(self::WITH), 'Order created successfully');
+        return ApiResponse::success($this->present($order->load(self::WITH)), 'Order created successfully');
     }
 
+    /**
+     * Drops keys the customer app never reads (order.dart only parses
+     * id/status/total/paymentMethod/items — see its fromJson) to keep this
+     * response light. Deliberately scoped to this controller only: the
+     * delivery-partner app's own order response (PartnerOrderController)
+     * shares the same Order model but still needs createdAt, so that trim
+     * can't happen at the model level without breaking it there.
+     */
+    private function present(Order $order): array
+    {
+        $data = $order->toArray();
+        unset(
+            $data['userId'],
+            $data['vendorId'],
+            $data['couponId'],
+            $data['discountAmount'],
+            $data['deliveryCharges'],
+            $data['addressId'],
+            $data['createdAt'],
+            $data['updatedAt'],
+            $data['coupon'],
+        );
+
+        return $data;
+    }
+
+    /** @param  \Illuminate\Support\Collection<int, Order>  $orders */
+    private function presentMany($orders): array
+    {
+        return $orders->map(fn (Order $order) => $this->present($order))->all();
+    }
+
+    private const ORDERS_PER_PAGE = 20;
+
+    /**
+     * Offset pagination (not paginate()'s LengthAwarePaginator) — the
+     * mobile app's infinite scroll only needs "is there another page"
+     * (inferred client-side from getting a full page back), not a total
+     * count, so this skips the extra COUNT query on every request.
+     */
     public function index(Request $request): JsonResponse
     {
         $query = Order::with(self::WITH)->orderByDesc('created_at');
@@ -132,7 +172,10 @@ class OrderController extends Controller
             $query->where('user_id', $request->user()->id);
         }
 
-        return ApiResponse::success($query->get(), 'Orders fetched successfully');
+        $page = max(1, (int) $request->integer('page', 1));
+        $orders = $query->forPage($page, self::ORDERS_PER_PAGE)->get();
+
+        return ApiResponse::success($this->presentMany($orders), 'Orders fetched successfully');
     }
 
     public function show(Request $request, string $id): JsonResponse
@@ -140,7 +183,7 @@ class OrderController extends Controller
         $order = $this->find($request, $id);
 
         return ApiResponse::success(
-            $order,
+            $order ? $this->present($order) : null,
             $order ? 'Order fetched successfully' : 'Order not found',
         );
     }
@@ -188,7 +231,7 @@ class OrderController extends Controller
 
         $order->update(['status' => 'CANCELLED']);
 
-        return ApiResponse::success($order->load(self::WITH), 'Order cancelled successfully');
+        return ApiResponse::success($this->present($order->load(self::WITH)), 'Order cancelled successfully');
     }
 
     public function updateStatus(Request $request, string $id): JsonResponse
@@ -201,7 +244,7 @@ class OrderController extends Controller
         $data = $request->validate(['status' => ['required', 'string']]);
 
         if (! $order->canTransitionTo($data['status'])) {
-            return ApiResponse::success($order->load(self::WITH), 'Invalid order status transition');
+            return ApiResponse::success($this->present($order->load(self::WITH)), 'Invalid order status transition');
         }
 
         $order->update(['status' => $data['status']]);
@@ -210,7 +253,7 @@ class OrderController extends Controller
             $this->acquisition->onOrderDelivered($order);
         }
 
-        return ApiResponse::success($order->load(self::WITH), 'Order status updated successfully');
+        return ApiResponse::success($this->present($order->load(self::WITH)), 'Order status updated successfully');
     }
 
     public function invoice(Request $request, string $id): JsonResponse|Response

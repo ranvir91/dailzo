@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\VisibleToSuperAdminOnly;
 use App\Filament\Resources\UserResource\Pages;
 use App\Models\User;
 use Filament\Forms;
@@ -14,6 +15,8 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class UserResource extends Resource
 {
+    use VisibleToSuperAdminOnly;
+
     protected static ?string $model = User::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-users';
@@ -46,15 +49,6 @@ class UserResource extends Resource
             Forms\Components\TextInput::make('email')->email()->unique(ignoreRecord: true),
             Forms\Components\Select::make('gender')
                 ->options(['male' => 'Male', 'female' => 'Female', 'other' => 'Other']),
-            Forms\Components\Select::make('role')
-                ->options(['CUSTOMER' => 'Customer', 'ADMIN' => 'Admin'])
-                ->default('CUSTOMER')->required(),
-            // The User model casts `password` as `hashed`, so the raw value is
-            // hashed on save; only persist it when something was typed.
-            Forms\Components\TextInput::make('password')
-                ->password()->revealable()
-                ->dehydrated(fn (?string $state) => filled($state))
-                ->helperText('Set this only for admin panel access. Leave blank to keep unchanged.'),
         ])->columns(2);
     }
 
@@ -68,7 +62,6 @@ class UserResource extends Resource
                 Tables\Columns\TextColumn::make('email')->searchable()->toggleable(),
                 Tables\Columns\TextColumn::make('role')->badge()
                     ->color(fn (string $state) => match ($state) {
-                        'ADMIN' => 'warning',
                         'VENDOR' => 'info',
                         'DELIVERY_PARTNER' => 'success',
                         default => 'gray',
@@ -91,15 +84,18 @@ class UserResource extends Resource
             ])
             ->actions([
                 // Vendors/delivery partners are visible here (via "All user
-                // types") for a unified view, but this form's role select only
-                // knows Customer/Admin — editing one here would corrupt its
-                // role and orphan its vendors/delivery_partners profile row.
-                // Their own resources (People > Vendors / Delivery Partners) do
-                // the correct dual-table save; this stays read-only for them.
+                // types") for a unified view, but this form doesn't manage
+                // their role — editing one here would corrupt its role and
+                // orphan its vendors/delivery_partners profile row. Their own
+                // resources (People > Vendors / Delivery Partners) do the
+                // correct dual-table save; this stays read-only for them.
+                // Admin/staff accounts never appear here at all — see
+                // getEloquentQuery() — they're managed under Administration
+                // > Admins instead.
                 Tables\Actions\EditAction::make()
-                    ->visible(fn (User $record) => in_array($record->role, ['CUSTOMER', 'ADMIN'], true)),
+                    ->visible(fn (User $record) => $record->role === 'CUSTOMER'),
                 Tables\Actions\DeleteAction::make()
-                    ->visible(fn (User $record) => in_array($record->role, ['CUSTOMER', 'ADMIN'], true)),
+                    ->visible(fn (User $record) => $record->role === 'CUSTOMER'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -108,9 +104,16 @@ class UserResource extends Resource
             ]);
     }
 
+    public static function canViewAny(): bool
+    {
+        return static::isSuperAdmin();
+    }
+
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->withoutGlobalScopes([SoftDeletingScope::class]);
+        return parent::getEloquentQuery()
+            ->withoutGlobalScopes([SoftDeletingScope::class])
+            ->whereNotIn('role', ['SUPERADMIN', 'STAFF']);
     }
 
     public static function getPages(): array

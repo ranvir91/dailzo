@@ -71,6 +71,32 @@ class UserProfileApiTest extends TestCase
             ->assertJsonPath('data.name', 'Updated by admin');
     }
 
+    public function test_a_superadmin_can_change_a_users_role(): void
+    {
+        $superAdmin = User::factory()->admin()->create();
+        $user = User::factory()->create(['role' => 'CUSTOMER']);
+
+        $this->actingAsUser($superAdmin)
+            ->patchJson("/api/v1/users/{$user->id}", ['role' => 'STAFF'])
+            ->assertOk()
+            ->assertJsonPath('data.role', 'STAFF');
+
+        $this->assertSame('STAFF', $user->fresh()->role);
+    }
+
+    public function test_a_staff_admin_cannot_escalate_a_users_role_to_superadmin(): void
+    {
+        $staff = User::factory()->staff()->create();
+        $user = User::factory()->create(['role' => 'CUSTOMER']);
+
+        $this->actingAsUser($staff)
+            ->patchJson("/api/v1/users/{$user->id}", ['role' => 'SUPERADMIN'])
+            ->assertOk()
+            ->assertJsonPath('data.role', 'CUSTOMER');
+
+        $this->assertSame('CUSTOMER', $user->fresh()->role);
+    }
+
     public function test_a_user_cannot_delete_their_own_account(): void
     {
         $user = User::factory()->admin()->create();
@@ -81,5 +107,16 @@ class UserProfileApiTest extends TestCase
             ->assertJsonPath('message', 'You cannot delete your own account');
 
         $this->assertNotNull($user->fresh());
+    }
+
+    public function test_me_response_does_not_include_timestamps(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAsUser($user)->getJson('/api/v1/users/me')
+            ->assertOk()
+            ->assertJsonMissingPath('data.createdAt')
+            ->assertJsonMissingPath('data.updatedAt')
+            ->assertJsonMissingPath('data.deletedAt');
     }
 }

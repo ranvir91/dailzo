@@ -49,6 +49,19 @@ class LogViewerTest extends TestCase
         ])->get('/logs')->assertOk();
     }
 
+    public function test_it_authorizes_via_a_doubly_redirected_authorization_header(): void
+    {
+        // On a domain whose own .htaccess redirects into a subdirectory
+        // before Laravel's own .htaccess rewrites to index.php, each
+        // internal Apache redirect prepends another REDIRECT_, so the
+        // header can arrive as REDIRECT_REDIRECT_HTTP_AUTHORIZATION.
+        config(['logging.viewer.username' => 'tester', 'logging.viewer.password' => 'secret']);
+
+        $this->withServerVariables([
+            'REDIRECT_REDIRECT_HTTP_AUTHORIZATION' => 'Basic '.base64_encode('tester:secret'),
+        ])->get('/logs')->assertOk();
+    }
+
     public function test_correct_credentials_show_the_requested_log_tail(): void
     {
         config(['logging.viewer.username' => 'tester', 'logging.viewer.password' => 'secret']);
@@ -131,5 +144,38 @@ class LogViewerTest extends TestCase
             ->assertSee('broken event');
 
         @unlink($path);
+    }
+
+    public function test_clear_log_empties_the_selected_log_file_without_deleting_it(): void
+    {
+        config(['logging.viewer.username' => 'tester', 'logging.viewer.password' => 'secret']);
+
+        $path = storage_path('logs/mobile.log');
+        file_put_contents($path, "a big pile of old log lines\n");
+
+        $this->withHeaders($this->basicAuth('tester', 'secret'))
+            ->post('/logs/clear', ['log' => 'mobile'])
+            ->assertRedirect('/logs?log=mobile');
+
+        $this->assertFileExists($path);
+        $this->assertSame('', file_get_contents($path));
+
+        @unlink($path);
+    }
+
+    public function test_clear_log_rejects_a_request_with_no_credentials(): void
+    {
+        config(['logging.viewer.username' => 'tester', 'logging.viewer.password' => 'secret']);
+
+        $this->post('/logs/clear', ['log' => 'laravel'])->assertUnauthorized();
+    }
+
+    public function test_clear_log_falls_back_to_the_laravel_log_on_an_unknown_key(): void
+    {
+        config(['logging.viewer.username' => 'tester', 'logging.viewer.password' => 'secret']);
+
+        $this->withHeaders($this->basicAuth('tester', 'secret'))
+            ->post('/logs/clear', ['log' => 'not-a-real-channel'])
+            ->assertRedirect('/logs?log=laravel');
     }
 }

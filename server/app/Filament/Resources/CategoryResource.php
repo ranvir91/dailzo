@@ -71,6 +71,8 @@ class CategoryResource extends Resource
                 Tables\Columns\ToggleColumn::make('is_active'),
             ])
             ->defaultSort('sort_order')
+            ->paginationPageOptions([20, 50, 100])
+            ->defaultPaginationPageOption(20)
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active'),
                 Tables\Filters\TrashedFilter::make(),

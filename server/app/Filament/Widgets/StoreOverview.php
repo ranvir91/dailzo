@@ -17,6 +17,16 @@ class StoreOverview extends BaseWidget
 {
     protected static ?int $sort = -2;
 
+    // Mixes revenue/customer counts in with order/product counts a STAFF
+    // account would otherwise be fine seeing — simplest to gate the whole
+    // widget rather than split it, since a dashboard summary wasn't part of
+    // STAFF's explicitly granted scope (Catalog + Orders resources
+    // themselves stay fully visible either way).
+    public static function canView(): bool
+    {
+        return auth()->user()?->isSuperAdmin() ?? false;
+    }
+
     protected function getStats(): array
     {
         $pendingStatuses = ['PENDING', 'PAYMENT_PENDING', 'CONFIRMED', 'PROCESSING', 'PACKED'];

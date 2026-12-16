@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -81,6 +82,27 @@ class LogViewerController extends Controller
             'totalEntries' => $totalEntries,
             'matchedCount' => $matchedCount,
         ]);
+    }
+
+    /**
+     * Empties (not deletes) the selected log file in place — so an admin
+     * can reclaim disk space on a big file without the app needing to
+     * recreate it (and without touching its permissions/ownership).
+     */
+    public function clear(Request $request): RedirectResponse
+    {
+        $log = (string) $request->input('log', 'laravel');
+        if (! array_key_exists($log, self::LOGS)) {
+            $log = 'laravel';
+        }
+
+        $path = storage_path('logs/'.self::LOGS[$log]['file']);
+        if (is_file($path)) {
+            file_put_contents($path, '');
+        }
+
+        return redirect()->route('logs.index', ['log' => $log])
+            ->with('status', self::LOGS[$log]['label'].' log cleared.');
     }
 
     /**

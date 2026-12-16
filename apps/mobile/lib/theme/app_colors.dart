@@ -24,6 +24,10 @@ class AppColors {
   // copy. Currently navy — the dailzu wordmark's color.
   static const Color ink = Color(0xFF001F44);
 
+  // --- Search bar ------------------------------------------------------
+  // The soft peach-tinted pill behind the home page's search field.
+  static const Color searchBarBackground = Color(0xFFFCEEE3);
+
   // --- Discount badges --------------------------------------------------
   // The "25% OFF" chip next to the price on a product tile/detail page.
   // Deliberately green, not [primary] or [ink] — a savings callout, not a

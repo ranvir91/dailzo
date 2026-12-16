@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\StoreSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -68,6 +70,143 @@ class CatalogApiTest extends TestCase
         $this->withHeaders(['If-None-Match' => $etag])
             ->getJson('/api/v1/categories')
             ->assertStatus(304);
+    }
+
+    public function test_products_are_paginated_20_per_page(): void
+    {
+        Product::factory()->count(25)->create();
+
+        $this->getJson('/api/v1/products')
+            ->assertOk()
+            ->assertJsonCount(20, 'data');
+
+        $this->getJson('/api/v1/products?page=2')
+            ->assertOk()
+            ->assertJsonCount(5, 'data');
+    }
+
+    public function test_products_can_be_filtered_by_category(): void
+    {
+        $categoryA = Category::factory()->create();
+        $categoryB = Category::factory()->create();
+        $inA = Product::factory()->create(['category_id' => $categoryA->id]);
+        Product::factory()->create(['category_id' => $categoryB->id]);
+
+        $this->getJson("/api/v1/products?category={$categoryA->id}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $inA->id);
+    }
+
+    public function test_products_can_be_searched_by_name_or_description(): void
+    {
+        $match = Product::factory()->create(['name' => 'Amul Butter', 'description' => 'Dairy spread']);
+        Product::factory()->create(['name' => 'Rice', 'description' => 'Plain basmati']);
+
+        $this->getJson('/api/v1/products?search=butter')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $match->id);
+    }
+
+    public function test_products_can_be_filtered_by_tag_case_insensitively(): void
+    {
+        $tagged = Product::factory()->create(['tags' => ['BOGO']]);
+        Product::factory()->create(['tags' => ['Festive']]);
+
+        $this->getJson('/api/v1/products?tag=bogo')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $tagged->id);
+    }
+
+    public function test_products_can_exclude_a_given_id(): void
+    {
+        $keep = Product::factory()->create();
+        $exclude = Product::factory()->create();
+
+        $this->getJson("/api/v1/products?exclude={$exclude->id}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $keep->id);
+    }
+
+    public function test_products_can_be_sorted_by_price_low_to_high(): void
+    {
+        $cheap = Product::factory()->create(['price' => 50]);
+        $pricey = Product::factory()->create(['price' => 500]);
+
+        $this->getJson('/api/v1/products?sort=priceLowToHigh')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $cheap->id)
+            ->assertJsonPath('data.1.id', $pricey->id);
+    }
+
+    public function test_products_can_be_sorted_to_push_best_sellers_first(): void
+    {
+        $regular = Product::factory()->create(['is_best_seller' => false]);
+        $bestSeller = Product::factory()->create(['is_best_seller' => true]);
+
+        $this->getJson('/api/v1/products?sort=bestSeller')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $bestSeller->id)
+            ->assertJsonPath('data.1.id', $regular->id);
+    }
+
+    public function test_product_images_are_capped_to_the_configured_store_setting(): void
+    {
+        StoreSetting::current()->update(['max_product_images' => 3]);
+        $product = Product::factory()->create([
+            'images' => ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg', 'e.jpg', 'f.jpg'],
+        ]);
+
+        $this->getJson("/api/v1/products/{$product->id}")
+            ->assertOk()
+            ->assertJsonCount(3, 'data.images')
+            ->assertJsonPath('data.images', ['a.jpg', 'b.jpg', 'c.jpg']);
+    }
+
+    public function test_similar_products_returns_others_in_the_same_category_excluding_itself(): void
+    {
+        $category = Category::factory()->create();
+        $other = Category::factory()->create();
+        $product = Product::factory()->create(['category_id' => $category->id]);
+        $sibling = Product::factory()->create(['category_id' => $category->id]);
+        Product::factory()->create(['category_id' => $other->id]);
+
+        $this->getJson("/api/v1/products/{$product->id}/similar")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $sibling->id);
+    }
+
+    public function test_product_response_no_longer_includes_item_type_or_category_id(): void
+    {
+        $product = Product::factory()->create();
+
+        $this->getJson('/api/v1/products')
+            ->assertOk()
+            ->assertJsonMissingPath('data.0.itemType')
+            ->assertJsonMissingPath('data.0.categoryId');
+    }
+
+    public function test_only_freebies_returns_every_matching_product_unpaginated(): void
+    {
+        Product::factory()->count(25)->create(['is_freebie' => false]);
+        $freebie = Product::factory()->create(['is_freebie' => true]);
+
+        $this->getJson('/api/v1/products?onlyFreebies=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $freebie->id);
+    }
+
+    public function test_a_filtered_products_request_does_not_return_an_etag(): void
+    {
+        Product::factory()->create();
+
+        $response = $this->getJson('/api/v1/products?search=x')->assertOk();
+        $this->assertNull($response->headers->get('ETag'));
     }
 
     public function test_creating_a_product_requires_an_admin(): void
@@ -391,10 +530,14 @@ class CatalogApiTest extends TestCase
         $category->update(['tax_rate' => 28]);
 
         $order = Order::where('user_id', $user->id)->first();
-        $this->getJson("/api/v1/orders/{$order->id}")
-            ->assertOk()
-            ->assertJsonPath('data.items.0.basePrice', 1016.95)
-            ->assertJsonPath('data.items.0.taxAmount', 183.05);
+        $this->getJson("/api/v1/orders/{$order->id}")->assertOk();
+
+        // basePrice/taxAmount aren't in the API response (neither app reads
+        // them there; InvoiceService's PDF calls the accessors directly) —
+        // so this checks the snapshot directly on the model instead.
+        $item = OrderItem::where('order_id', $order->id)->firstOrFail();
+        $this->assertSame(1016.95, $item->base_price);
+        $this->assertSame(183.05, $item->tax_amount);
 
         $this->assertDatabaseHas('order_items', ['product_id' => $product->id, 'tax_rate' => 18]);
     }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/partner_order.dart';
 import '../services/api_service.dart';
@@ -73,6 +74,22 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       );
     } catch (_) {
       // Swallowed on purpose — see doc comment above.
+    }
+  }
+
+  /// Opens the customer's saved address pin in whatever maps app is
+  /// installed on the partner's phone (or a browser, as a fallback) — no
+  /// Maps SDK or API key involved on this side at all, by design, to keep
+  /// this app's Google Maps billing footprint at zero.
+  Future<void> _openAddressInMaps(PartnerOrder order) async {
+    final uri = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=${order.addressLatitude},${order.addressLongitude}',
+    );
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open Maps.')),
+      );
     }
   }
 
@@ -304,6 +321,15 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                             const Icon(Icons.location_on_outlined, size: 14),
                             const SizedBox(width: 6),
                             Expanded(child: Text(order.addressLine)),
+                            if (order.hasAddressLocation)
+                              IconButton(
+                                onPressed: () => _openAddressInMaps(order),
+                                icon: const Icon(Icons.directions_outlined, size: 18),
+                                tooltip: 'Open in Maps',
+                                visualDensity: VisualDensity.compact,
+                                constraints: const BoxConstraints(),
+                                padding: EdgeInsets.zero,
+                              ),
                           ],
                         ),
                       ],

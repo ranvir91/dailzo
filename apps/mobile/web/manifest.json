@@ -1,6 +1,6 @@
 {
-    "name": "dailzo_mobile",
-    "short_name": "dailzo_mobile",
+    "name": "dailzu_mobile",
+    "short_name": "dailzu_mobile",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

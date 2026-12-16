@@ -42,4 +42,15 @@ class OfferApiTest extends TestCase
         $data = $this->getJson('/api/v1/offers')->assertOk()->json('data');
         $this->assertIsInt($data[0]['id']);
     }
+
+    public function test_offer_response_does_not_include_timestamps(): void
+    {
+        Offer::factory()->create();
+
+        $this->getJson('/api/v1/offers')
+            ->assertOk()
+            ->assertJsonMissingPath('data.0.createdAt')
+            ->assertJsonMissingPath('data.0.updatedAt')
+            ->assertJsonMissingPath('data.0.deletedAt');
+    }
 }

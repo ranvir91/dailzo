@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\Partner\PartnerOrderController;
 use App\Http\Controllers\Api\V1\Partner\PartnerSearchController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\V1\RewardsController;
 use App\Http\Controllers\Api\V1\SettingController;
 use App\Http\Controllers\Api\V1\UploadController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -30,7 +31,7 @@ use Illuminate\Support\Facades\Route;
 |
 | Contract mirrors the previous NestJS API. Middleware:
 |   auth:sanctum  → a valid bearer token is required
-|   admin         → additionally requires role === 'ADMIN'
+|   admin         → additionally requires an admin-tier role (SUPERADMIN/STAFF)
 |
 */
 
@@ -46,6 +47,7 @@ Route::prefix('auth')->group(function () {
 
 // --- Public catalog / storefront ------------------------------------------
 Route::get('products', [ProductController::class, 'index']);
+Route::get('products/{id}/similar', [ProductController::class, 'similar']);
 Route::get('products/{id}', [ProductController::class, 'show']);
 
 Route::get('categories', [CategoryController::class, 'index']);
@@ -97,6 +99,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('acquisition/status', [AcquisitionController::class, 'status']);
     Route::post('acquisition/rewards/{id}/reveal', [AcquisitionController::class, 'reveal']);
+
+    Route::get('rewards/welcome', [RewardsController::class, 'welcome']);
+    Route::post('rewards/welcome/reveal', [RewardsController::class, 'revealWelcome']);
 });
 
 // --- Admin --------------------------------------------------------------

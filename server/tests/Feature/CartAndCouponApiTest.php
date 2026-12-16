@@ -42,6 +42,28 @@ class CartAndCouponApiTest extends TestCase
         $this->assertFalse($codes->contains('OFF'));
     }
 
+    public function test_a_coupon_issued_to_another_user_is_not_publicly_listed(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        Coupon::factory()->create(['code' => 'SHARED']);
+        Coupon::factory()->create(['code' => 'PERSONAL', 'issued_to_user_id' => $owner->id]);
+
+        $ownerCodes = collect($this->actingAsUser($owner)->getJson('/api/v1/coupons')->json('data'))
+            ->pluck('code');
+        $this->assertTrue($ownerCodes->contains('SHARED'));
+        $this->assertTrue($ownerCodes->contains('PERSONAL'));
+
+        $otherCodes = collect($this->actingAsUser($other)->getJson('/api/v1/coupons')->json('data'))
+            ->pluck('code');
+        $this->assertTrue($otherCodes->contains('SHARED'));
+        $this->assertFalse($otherCodes->contains('PERSONAL'));
+
+        $guestCodes = collect($this->getJson('/api/v1/coupons')->json('data'))->pluck('code');
+        $this->assertTrue($guestCodes->contains('SHARED'));
+        $this->assertFalse($guestCodes->contains('PERSONAL'));
+    }
+
     public function test_coupon_lookup_is_case_insensitive(): void
     {
         Coupon::factory()->create(['code' => 'SAVE20']);
