@@ -109,6 +109,54 @@ class UserProfileApiTest extends TestCase
         $this->assertNotNull($user->fresh());
     }
 
+    public function test_a_user_can_set_their_own_email(): void
+    {
+        $user = User::factory()->create(['email' => null]);
+
+        $this->actingAsUser($user)
+            ->patchJson("/api/v1/users/{$user->id}", ['email' => 'jane@example.com'])
+            ->assertOk()
+            ->assertJsonPath('data.email', 'jane@example.com');
+
+        $this->assertSame('jane@example.com', $user->fresh()->email);
+    }
+
+    public function test_a_user_cannot_set_their_email_to_one_already_taken(): void
+    {
+        User::factory()->create(['email' => 'taken@example.com']);
+        $user = User::factory()->create(['email' => null]);
+
+        $this->actingAsUser($user)
+            ->patchJson("/api/v1/users/{$user->id}", ['email' => 'taken@example.com'])
+            ->assertStatus(422);
+
+        $this->assertNull($user->fresh()->email);
+    }
+
+    public function test_a_user_cannot_change_their_own_phone_number(): void
+    {
+        $user = User::factory()->create(['phone' => '9818663272']);
+
+        $this->actingAsUser($user)
+            ->patchJson("/api/v1/users/{$user->id}", ['phone' => '9876543210'])
+            ->assertOk();
+
+        $this->assertSame('9818663272', $user->fresh()->phone);
+    }
+
+    public function test_an_admin_can_change_a_users_phone_number(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $user = User::factory()->create(['phone' => '9818663272']);
+
+        $this->actingAsUser($admin)
+            ->patchJson("/api/v1/users/{$user->id}", ['phone' => '9876543210'])
+            ->assertOk()
+            ->assertJsonPath('data.phone', '9876543210');
+
+        $this->assertSame('9876543210', $user->fresh()->phone);
+    }
+
     public function test_me_response_does_not_include_timestamps(): void
     {
         $user = User::factory()->create();

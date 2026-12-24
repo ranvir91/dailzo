@@ -47,8 +47,8 @@ class UserController extends Controller
 
         $data = $request->validate([
             'name' => ['sometimes', 'nullable', 'string'],
-            'email' => ['sometimes', 'nullable', 'email'],
-            'phone' => ['sometimes', 'string', 'filled'],
+            'email' => ['sometimes', 'nullable', 'email', Rule::unique('users', 'email')->ignore($user->id)],
+            'phone' => ['sometimes', 'string', 'filled', Rule::unique('users', 'phone')->ignore($user->id)],
             'gender' => ['sometimes', 'nullable', 'string'],
             'role' => ['sometimes', Rule::in(['CUSTOMER', 'SUPERADMIN', 'STAFF'])],
         ]);
@@ -61,7 +61,10 @@ class UserController extends Controller
         if (array_key_exists('email', $data)) {
             $user->email = $data['email'] ?: null;
         }
-        if (array_key_exists('phone', $data)) {
+        // The phone number is the account's login identity (OTP goes to it)
+        // — a customer can't change their own via this self-service
+        // endpoint, only an admin fixing it on their behalf (e.g. support).
+        if (array_key_exists('phone', $data) && $request->user()->isAdmin()) {
             $user->phone = trim($data['phone']);
         }
         // Granting/revoking admin-tier access is a superadmin-only action
