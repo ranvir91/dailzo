@@ -111,4 +111,48 @@ void main() {
     expect(find.text('₹580'), findsOneWidget);
     expect(find.text('Aata 10kg'), findsWidgets);
   });
+
+  testWidgets(
+      'shows the item code instead of the SKU, and the warning/disclosure fields',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final product = Product(
+      id: '1',
+      name: 'Classic Cigarettes',
+      description: 'Pack of 20',
+      sku: 'SKU-HIDDEN',
+      itemCode: 'ITEM-001',
+      price: 300,
+      discountedPrice: 300,
+      stock: 10,
+      reserved: 0,
+      category: 'Tobacco',
+      imageUrls: const [],
+      warningMessage: 'Smoking is injurious to health',
+      countryOfOrigin: 'India',
+      mfgDate: DateTime(2026, 1, 15),
+      expiryDate: DateTime(2027, 1, 15),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: ProductDetailScreen(
+        product: product,
+        onFetchSimilarProducts: (_) async => const [],
+        onAddToCart: (_) async {},
+        onOpenProduct: (_) async {},
+        onGoToCart: () async {},
+        cartItemCount: 0,
+      ),
+    ));
+    await tester.pump();
+
+    expect(find.text('Item code: ITEM-001'), findsOneWidget);
+    expect(find.text('SKU: SKU-HIDDEN'), findsNothing);
+    expect(find.text('Smoking is injurious to health'), findsOneWidget);
+    expect(find.text('Country of origin: India'), findsOneWidget);
+    expect(find.text('Mfg date: 15/01/2026'), findsOneWidget);
+    expect(find.text('Expiry date: 15/01/2027'), findsOneWidget);
+  });
 }

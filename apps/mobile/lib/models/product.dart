@@ -6,6 +6,7 @@ class Product {
     required this.name,
     required this.description,
     required this.sku,
+    this.itemCode = '',
     required this.price,
     required this.discountedPrice,
     required this.stock,
@@ -27,8 +28,13 @@ class Product {
     this.variantLabel = '',
     this.variants = const [],
     this.hasVariants = false,
+    this.variantsCount = 0,
     this.isBestSeller = false,
     this.isLatest = false,
+    this.mfgDate,
+    this.expiryDate,
+    this.warningMessage = '',
+    this.countryOfOrigin = '',
     String? displayName,
   }) : displayName = (displayName != null && displayName.isNotEmpty)
             ? displayName
@@ -38,6 +44,11 @@ class Product {
   final String name;
   final String description;
   final String sku;
+
+  /// Admin-facing stock code (Atlas > Products > Item code) — shown on the
+  /// product detail page instead of [sku], which stays internal (search,
+  /// uniqueness checks).
+  final String itemCode;
 
   /// The MRP (Maximum Retail Price), tax-inclusive. Shown struck through
   /// (see [originalPrice]) whenever [discountedPrice] is set.
@@ -95,12 +106,25 @@ class Product {
   /// on the backend), not the (usually empty, on a tile) [variants] list.
   final bool hasVariants;
 
+  /// How many pack sizes this product has in total (including itself) — see
+  /// ProductController::variantsCount on the backend. Only meaningful when
+  /// [hasVariants] is true; a catalog tile uses this to show a "N sizes"
+  /// badge without fetching the (usually empty, on a tile) [variants] list.
+  final int variantsCount;
+
   /// Atlas-curated merchandising flags (Catalog > Products) — drive both the
   /// "Best seller"/"Latest" sort modes and could back a storefront filter
   /// chip later. Manually toggled by an admin, not derived from stock/sales
   /// data or createdAt.
   final bool isBestSeller;
   final bool isLatest;
+
+  /// Disclosure fields set in Atlas (Catalog > Products) — shown on the
+  /// product detail page. All optional; empty/null when not set.
+  final DateTime? mfgDate;
+  final DateTime? expiryDate;
+  final String warningMessage;
+  final String countryOfOrigin;
 
   /// "Aata 10kg (10kg)" — [name] with its pack size appended when set, so a
   /// cart/order line can tell apart the same base product in different
@@ -173,6 +197,7 @@ class Product {
       name: json['name']?.toString() ?? 'Unnamed product',
       description: json['description']?.toString() ?? '',
       sku: json['sku']?.toString() ?? '',
+      itemCode: json['itemCode']?.toString() ?? '',
       price: parsedPrice,
       discountedPrice:
           parsedDiscountedPrice > 0 ? parsedDiscountedPrice : parsedPrice,
@@ -203,8 +228,13 @@ class Product {
               .toList() ??
           const [],
       hasVariants: json['hasVariants'] == true,
+      variantsCount: int.tryParse(json['variantsCount']?.toString() ?? '0') ?? 0,
       isBestSeller: json['isBestSeller'] == true,
       isLatest: json['isLatest'] == true,
+      mfgDate: DateTime.tryParse(json['mfgDate']?.toString() ?? ''),
+      expiryDate: DateTime.tryParse(json['expiryDate']?.toString() ?? ''),
+      warningMessage: json['warningMessage']?.toString() ?? '',
+      countryOfOrigin: json['countryOfOrigin']?.toString() ?? '',
       displayName: json['displayName']?.toString(),
     );
   }

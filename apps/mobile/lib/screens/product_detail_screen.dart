@@ -66,6 +66,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return 'Standard';
   }
 
+  String _formatDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    return '$day/$month/${date.year}';
+  }
+
   Future<void> _handleAddToCart(Product product) async {
     await widget.onAddToCart(product);
     if (!mounted) return;
@@ -173,6 +179,36 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             Text(_selected.unit,
                 style: TextStyle(color: Colors.grey.shade700, fontSize: 13)),
           ],
+          if (_selected.warningMessage.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.red.shade50,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.red.shade200),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.warning_amber_rounded,
+                      color: Colors.red.shade700, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _selected.warningMessage,
+                      style: TextStyle(
+                        color: Colors.red.shade800,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Text(_selected.description.isNotEmpty
               ? _selected.description
@@ -184,13 +220,19 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (_selected.sku.isNotEmpty)
-                    Text('SKU: ${_selected.sku}'),
+                  if (_selected.itemCode.isNotEmpty)
+                    Text('Item code: ${_selected.itemCode}'),
                   if (_selected.brand.isNotEmpty)
                     Text('Brand: ${_selected.brand}'),
                   if (_selected.hsnSacCode.isNotEmpty)
                     Text('HSN/SAC: ${_selected.hsnSacCode}'),
                   Text('Category: ${_selected.category}'),
+                  if (_selected.countryOfOrigin.isNotEmpty)
+                    Text('Country of origin: ${_selected.countryOfOrigin}'),
+                  if (_selected.mfgDate != null)
+                    Text('Mfg date: ${_formatDate(_selected.mfgDate!)}'),
+                  if (_selected.expiryDate != null)
+                    Text('Expiry date: ${_formatDate(_selected.expiryDate!)}'),
                 ],
               ),
             ),

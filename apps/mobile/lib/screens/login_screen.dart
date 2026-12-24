@@ -37,50 +37,6 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _showDebugOtpDialog(String otp) async {
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Development OTP'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'No SMS gateway is configured yet, so here is the OTP that '
-              'would normally be texted to the phone number:',
-            ),
-            const SizedBox(height: 12),
-            Center(
-              child: Text(
-                otp,
-                style: const TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 6,
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Close'),
-          ),
-          FilledButton(
-            onPressed: () {
-              _otpController.text = otp;
-              Navigator.of(dialogContext).pop();
-            },
-            child: const Text('Use this OTP'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _sendOtp() async {
     if (!_isPhoneValid) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -90,17 +46,12 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     setState(() => _sendingOtp = true);
     try {
-      final otp =
-          await ApiService.instance.sendOtp(phone: _phoneController.text.trim());
+      await ApiService.instance.sendOtp(phone: _phoneController.text.trim());
       if (!mounted) return;
       setState(() => _otpSent = true);
-      if (otp != null && otp.isNotEmpty) {
-        await _showDebugOtpDialog(otp);
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('OTP sent to your phone.')),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('OTP sent to your phone.')),
+      );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
