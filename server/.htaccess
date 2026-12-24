@@ -1,0 +1,14 @@
+# Defense-in-depth only — the real protection is pointing the domain's
+# document root at public/, never at this directory, so .env is outside the
+# web-servable tree entirely. This just makes sure a misconfigured subdomain
+# (e.g. pointed here instead of public/) can't serve .env or any other
+# dotfile (.env.example, .git, etc.) as plain text.
+<FilesMatch "^\.">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

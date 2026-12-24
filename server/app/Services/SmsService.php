@@ -73,6 +73,38 @@ class SmsService
         }
     }
 
+    /**
+     * Checks the gateway account's remaining balance (Atlas > Settings >
+     * App & operations uses this for an on-demand "Check balance" button).
+     * Unlike send(), this always actually calls out — it's a free,
+     * read-only lookup, not gated behind the SMS_ENABLED kill switch.
+     *
+     * @return array{ok: bool, balance: ?string, message: ?string}
+     */
+    public function checkBalance(): array
+    {
+        try {
+            $response = Http::timeout(10)->get(config('sms.balance_url'), [
+                'APIKey' => config('sms.api_key'),
+            ]);
+
+            $data = $response->json();
+            $ok = $response->successful() && is_array($data) && ($data['ErrorCode'] ?? null) === '0';
+
+            if (! $ok) {
+                return [
+                    'ok' => false,
+                    'balance' => null,
+                    'message' => (is_array($data) ? $data['ErrorMessage'] ?? null : null) ?: $response->body(),
+                ];
+            }
+
+            return ['ok' => true, 'balance' => $data['Balance'] ?? null, 'message' => null];
+        } catch (Throwable $e) {
+            return ['ok' => false, 'balance' => null, 'message' => $e->getMessage()];
+        }
+    }
+
     private function render(string $templateKey, array $params): string
     {
         $text = config("sms.templates.{$templateKey}.text", '');

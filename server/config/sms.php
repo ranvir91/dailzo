@@ -10,6 +10,11 @@ return [
 
     // --- SMS Gateway Hub (smsgatewayhub.com) "SendSMS" API ---
     'gateway_url' => env('SMS_GATEWAY_URL', 'https://www.smsgatewayhub.com/api/mt/SendSMS'),
+
+    // "GetBalance" API — read-only, costs no credits, so unlike 'enabled'
+    // above there's no kill switch gating it (see SmsService::checkBalance).
+    'balance_url' => env('SMS_BALANCE_URL', 'https://www.smsgatewayhub.com/api/mt/GetBalance'),
+
     'api_key' => env('SMS_API_KEY'),
     'sender_id' => env('SMS_SENDER_ID'),
     'route' => env('SMS_ROUTE', '47'),

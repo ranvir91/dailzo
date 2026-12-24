@@ -8,6 +8,7 @@ use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -79,5 +80,22 @@ class AtlasStoreSettingsTest extends TestCase
 
         $this->assertNotNull(StoreSetting::current()->invoice_signature);
         Storage::disk('web')->assertExists(StoreSetting::current()->invoice_signature);
+    }
+
+    public function test_the_sms_balance_is_only_fetched_on_demand_and_then_displayed(): void
+    {
+        config(['sms.balance_url' => 'https://gateway.example.test/GetBalance', 'sms.api_key' => 'test-key']);
+        Http::fake(['gateway.example.test/*' => Http::response([
+            'ErrorCode' => '0',
+            'ErrorMessage' => 'Success',
+            'Balance' => 'INR : 5394.7500',
+        ], 200)]);
+
+        $component = Livewire::test(ManageStoreSettings::class);
+        Http::assertNothingSent();
+
+        $component->call('checkSmsBalance');
+        Http::assertSentCount(1);
+        $this->assertSame('INR : 5394.7500', $component->get('smsBalance')['balance']);
     }
 }

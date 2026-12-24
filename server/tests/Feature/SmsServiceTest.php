@@ -102,4 +102,48 @@ class SmsServiceTest extends TestCase
         $this->assertFalse($sent);
         Http::assertNothingSent();
     }
+
+    public function test_check_balance_calls_the_gateway_even_when_sms_is_disabled(): void
+    {
+        config([
+            'sms.enabled' => false,
+            'sms.balance_url' => 'https://gateway.example.test/GetBalance',
+            'sms.api_key' => 'test-api-key',
+        ]);
+        Http::fake(['gateway.example.test/*' => Http::response([
+            'ErrorCode' => '0',
+            'ErrorMessage' => 'Success',
+            'Balance' => 'INR : 5394.7500',
+        ], 200)]);
+
+        $result = app(SmsService::class)->checkBalance();
+
+        $this->assertSame(['ok' => true, 'balance' => 'INR : 5394.7500', 'message' => null], $result);
+        Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://gateway.example.test/GetBalance?')
+            && $request['APIKey'] === 'test-api-key');
+    }
+
+    public function test_check_balance_reports_the_gateways_own_error_message(): void
+    {
+        config(['sms.balance_url' => 'https://gateway.example.test/GetBalance', 'sms.api_key' => 'bad-key']);
+        Http::fake(['gateway.example.test/*' => Http::response([
+            'ErrorCode' => '1',
+            'ErrorMessage' => 'Invalid APIKey',
+        ], 200)]);
+
+        $result = app(SmsService::class)->checkBalance();
+
+        $this->assertSame(['ok' => false, 'balance' => null, 'message' => 'Invalid APIKey'], $result);
+    }
+
+    public function test_check_balance_handles_a_failed_request_gracefully(): void
+    {
+        config(['sms.balance_url' => 'https://gateway.example.test/GetBalance', 'sms.api_key' => 'test-api-key']);
+        Http::fake(['gateway.example.test/*' => Http::response('Internal Server Error', 500)]);
+
+        $result = app(SmsService::class)->checkBalance();
+
+        $this->assertFalse($result['ok']);
+        $this->assertNull($result['balance']);
+    }
 }

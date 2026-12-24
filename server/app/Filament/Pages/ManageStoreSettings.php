@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Concerns\VisibleToSuperAdminOnly;
 use App\Models\StoreSetting;
 use App\Services\OrphanedUploadsService;
+use App\Services\SmsService;
 use Filament\Forms\Components\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Section;
@@ -40,6 +41,9 @@ class ManageStoreSettings extends Page implements HasForms
 
     /** @var Collection<int, array{path: string, name: string, size: int, modifiedAt: int, url: string}> */
     public Collection $orphans;
+
+    /** Only ever set by clicking "Check balance" — never fetched on page load. */
+    public ?array $smsBalance = null;
 
     public static function canAccess(): bool
     {
@@ -201,6 +205,13 @@ class ManageStoreSettings extends Page implements HasForms
                                             ->label('Max images per product in the app')
                                             ->numeric()->integer()->minValue(1)->maxValue(20)->required(),
                                     ]),
+
+                                Section::make('SMS gateway')
+                                    ->description('Check your SMS Gateway Hub (smsgatewayhub.com) account balance — only fetched when you click, never automatically.')
+                                    ->schema([
+                                        View::make('filament.pages.partials.sms-balance')
+                                            ->viewData(fn () => ['balance' => $this->smsBalance]),
+                                    ]),
                             ]),
 
                         // Legal/business identity — printed on invoices,
@@ -281,6 +292,17 @@ class ManageStoreSettings extends Page implements HasForms
         $this->refresh();
 
         Notification::make()->title("Deleted {$count} orphaned file(s)")->success()->send();
+    }
+
+    public function checkSmsBalance(): void
+    {
+        $this->smsBalance = app(SmsService::class)->checkBalance();
+
+        if ($this->smsBalance['ok']) {
+            Notification::make()->success()->title('SMS balance: '.$this->smsBalance['balance'])->send();
+        } else {
+            Notification::make()->danger()->title('Could not check SMS balance')->body($this->smsBalance['message'])->send();
+        }
     }
 
     public function getTotalSize(): string
