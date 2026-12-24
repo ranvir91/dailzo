@@ -54,7 +54,7 @@ class SmsServiceTest extends TestCase
                 && $request['DCS'] === '0'
                 && $request['flashsms'] === '0'
                 && $request['number'] === '919818663272'
-                && $request['text'] === 'Your Dailzo order #42 has been placed successfully. Order total: Rs.1,229.00. Track it in the app.'
+                && $request['text'] === "Order confirmed! Your Dailzu order #42 for Rs. 999 has been placed. We'll notify you with delivery updates soon."
                 && $request['route'] === '47'
                 && $request['EntityId'] === 'test-entity'
                 && $request['dlttemplateid'] === 'dlt-order-placed';

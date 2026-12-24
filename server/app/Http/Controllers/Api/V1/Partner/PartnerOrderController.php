@@ -8,7 +8,6 @@ use App\Models\DeliveryPartner;
 use App\Models\Order;
 use App\Models\OrderComment;
 use App\Services\AcquisitionService;
-use App\Services\OtpService;
 use App\Services\SmsService;
 use App\Support\ApiResponse;
 use App\Support\IstDate;
@@ -21,8 +20,9 @@ class PartnerOrderController extends Controller
 {
     private const WITH = ['order.user', 'order.address', 'order.items.product', 'order.comments.deliveryPartner'];
 
+    private const ORDERS_PER_PAGE = 20;
+
     public function __construct(
-        private readonly OtpService $otp,
         private readonly SmsService $sms,
         private readonly AcquisitionService $acquisition,
     ) {}
@@ -42,6 +42,7 @@ class PartnerOrderController extends Controller
         $data = $request->validate([
             'date' => ['sometimes', 'date_format:Y-m-d'],
             'status' => ['sometimes', Rule::in(['ALL', 'MY_ORDERS', 'PENDING', 'COMPLETED', 'OUT_FOR_DELIVERY'])],
+            'page' => ['sometimes', 'integer', 'min:1'],
         ]);
 
         [$dayStart, $dayEnd] = IstDate::dayRange($data['date'] ?? now('Asia/Kolkata')->format('Y-m-d'));
@@ -59,15 +60,15 @@ class PartnerOrderController extends Controller
             default => null, // ALL — every assignment for this partner that day, including history
         };
 
-        $orders = $query->latest()->get()->map(fn (DeliveryAssignment $a) => $this->present($a));
+        $page = max(1, (int) ($data['page'] ?? 1));
+        $orders = $query->latest()->forPage($page, self::ORDERS_PER_PAGE)->get()
+            ->map(fn (DeliveryAssignment $a) => $this->present($a));
 
         return ApiResponse::success($orders, 'Orders fetched successfully');
     }
 
     public function updateStatus(Request $request, string $orderId): JsonResponse
     {
-        // `otp` is validated by hand further down, only once we know this status
-        // change would actually go through — see the comment there for why.
         $data = $request->validate([
             'status' => ['required', Rule::in(['COMPLETED', 'OUT_FOR_DELIVERY'])],
             'comment' => ['sometimes', 'nullable', 'string'],
@@ -91,30 +92,6 @@ class PartnerOrderController extends Controller
         }
 
         $customerPhone = $order->user?->phone;
-
-        // Completing an order proves the customer actually received it: the OTP
-        // generated below when the order went OUT_FOR_DELIVERY (SMS'd to them —
-        // or just returned in the response while OTP_DEBUG is on) has to be read
-        // back to the partner and entered here. If the partner skips straight
-        // from ASSIGNED to COMPLETED, no OTP was ever generated, so this
-        // correctly fails and pushes them through OUT_FOR_DELIVERY first.
-        //
-        // Checked only now (after ownership/transition are already confirmed
-        // valid) so a request for an order that isn't the caller's, or an
-        // invalid transition, still fails with 404/400 rather than a
-        // validation error about a missing `otp` that was never the real
-        // problem.
-        if ($targetAssignmentStatus === DeliveryAssignment::STATUS_DELIVERED) {
-            $otp = (string) $request->input('otp', '');
-            if ($otp === '' || ! $customerPhone || ! $this->otp->verify($customerPhone, $otp)) {
-                return ApiResponse::error(
-                    'Invalid or expired delivery OTP',
-                    ['The OTP entered does not match the one sent to the customer'],
-                    400,
-                );
-            }
-        }
-
         $currentPartnerId = $this->currentPartner($request)->id;
 
         DB::transaction(function () use ($order, $assignment, $targetAssignmentStatus, $data, $currentPartnerId) {
@@ -137,17 +114,7 @@ class PartnerOrderController extends Controller
         $response = $this->present($assignment->fresh(self::WITH));
 
         if ($targetAssignmentStatus === DeliveryAssignment::STATUS_OUT_FOR_DELIVERY && $customerPhone) {
-            $otp = $this->otp->generate($customerPhone);
-            // While OTP_DEBUG is on, also hand it straight back so the partner
-            // app can show it during development instead of needing server
-            // log/SMS access.
-            if (config('dailzo.otp_debug')) {
-                $response['deliveryOtp'] = $otp;
-            }
-            $this->sms->send($customerPhone, 'order_out_for_delivery', [
-                'orderId' => $order->id,
-                'otp' => $otp,
-            ]);
+            $this->sms->send($customerPhone, 'order_out_for_delivery', ['orderId' => $order->id]);
         }
 
         if ($targetAssignmentStatus === DeliveryAssignment::STATUS_DELIVERED && $customerPhone) {

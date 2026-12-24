@@ -34,20 +34,18 @@ return [
     'templates' => [
 
         'otp' => [
-            'text' => 'Your Dailzu App login OTP is {otp}. Valid for {minutes} minutes. Do not share this OTP with anyone. \n Team Dailzu',
+            'text' => 'Your Dailzu login OTP is {otp}. Valid for {minutes} minutes. Do not share it with anyone. Team Dailzu',
             'dlt_template_id' => env('SMS_DLT_TEMPLATE_OTP'),
         ],
 
         'order_placed' => [
-            'text' => 'Your Dailzu order #{orderId} has been placed successfully. Order total: Rs.{total}. Track it in the app.',
+            'text' => 'Order confirmed! Your Dailzu order #{orderId} for Rs. 999 has been placed. We\'ll notify you with delivery updates soon.',
             'dlt_template_id' => env('SMS_DLT_TEMPLATE_ORDER_PLACED'),
         ],
 
-        // {otp} here is the delivery-confirmation OTP (same mechanism as
-        // login OTP, different use) — the customer reads it out to the
-        // delivery partner on handover; see PartnerOrderController::updateStatus().
         'order_out_for_delivery' => [
-            'text' => 'Your Dailzu order #{orderId} is out for delivery. Share OTP {otp} with the delivery partner to confirm receipt.',
+            // 'text' => 'Your Dailzu order #{orderId} is out for delivery. Share OTP {otp} with the delivery partner to confirm receipt.',
+            'text' => 'Your Dailzu order #{orderId} is out for delivery! Our delivery partner will reach you soon. Track order: https://dailzu.com/track \nTeam Dailzu',
             'dlt_template_id' => env('SMS_DLT_TEMPLATE_ORDER_OUT_FOR_DELIVERY'),
         ],
 

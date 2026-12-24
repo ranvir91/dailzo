@@ -116,6 +116,23 @@ class ProductImporter extends Importer
                 ->rules(['nullable', 'numeric', 'min:0', 'max:100'])
                 ->example(18)
                 ->helperText('Leave blank to use the category\'s GST rate; set only for exceptions.'),
+            ImportColumn::make('country_of_origin')
+                ->ignoreBlankState()
+                ->rules(['nullable', 'string', 'max:255'])
+                ->example('India'),
+            ImportColumn::make('warning_message')
+                ->ignoreBlankState()
+                ->rules(['nullable', 'string'])
+                ->example('Smoking is injurious to health')
+                ->helperText('For regulated items — leave blank otherwise.'),
+            ImportColumn::make('mfg_date')
+                ->ignoreBlankState()
+                ->rules(['nullable', 'date'])
+                ->example('2026-01-15'),
+            ImportColumn::make('expiry_date')
+                ->ignoreBlankState()
+                ->rules(['nullable', 'date', 'after_or_equal:mfg_date'])
+                ->example('2027-01-15'),
             ImportColumn::make('variant_label')
                 ->label('Pack size')
                 ->ignoreBlankState()

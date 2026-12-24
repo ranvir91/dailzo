@@ -72,7 +72,7 @@ class ProductExporterTest extends TestCase
         $row = ($this->makeExporter())($product);
 
         $this->assertSame([
-            (string) $product->id, 'CHG-001', 'Mobile Charger', '1200.00', '999.00', '800.00', '50', '1', 'PCS', 'IC-9', '8504', null, null, 'groceries', 'Acme',
+            (string) $product->id, 'CHG-001', 'Mobile Charger', '1200.00', '999.00', '800.00', '50', '1', 'PCS', 'IC-9', '8504', null, null, null, null, null, null, 'groceries', 'Acme',
         ], $row);
     }
 

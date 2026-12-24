@@ -438,6 +438,75 @@ class CatalogApiTest extends TestCase
         $this->assertDatabaseHas('products', ['sku' => 'CHG-001', 'hsn_sac_code' => '8504']);
     }
 
+    public function test_the_disclosure_fields_persist_and_are_returned_by_show_and_index(): void
+    {
+        $category = Category::factory()->create();
+
+        $payload = [
+            'name' => 'Classic Cigarettes',
+            'price' => 300,
+            'discountedPrice' => 300,
+            'stock' => 10,
+            'categoryId' => $category->id,
+            'itemCode' => 'TOB-1',
+            'countryOfOrigin' => 'India',
+            'warningMessage' => 'Smoking is injurious to health',
+            'mfgDate' => '2026-01-15',
+            'expiryDate' => '2027-01-15',
+        ];
+
+        $admin = User::factory()->admin()->create();
+        $created = $this->actingAsUser($admin)
+            ->postJson('/api/v1/products', $payload)
+            ->assertOk()
+            ->assertJsonPath('data.itemCode', 'TOB-1')
+            ->assertJsonPath('data.countryOfOrigin', 'India');
+
+        $productId = $created->json('data.id');
+
+        $this->getJson("/api/v1/products/{$productId}")
+            ->assertOk()
+            ->assertJsonPath('data.itemCode', 'TOB-1')
+            ->assertJsonPath('data.countryOfOrigin', 'India')
+            ->assertJsonPath('data.warningMessage', 'Smoking is injurious to health')
+            ->assertJsonPath('data.mfgDate', '2026-01-15')
+            ->assertJsonPath('data.expiryDate', '2027-01-15');
+
+        $this->getJson('/api/v1/products')
+            ->assertOk()
+            ->assertJsonPath('data.0.itemCode', 'TOB-1')
+            ->assertJsonPath('data.0.countryOfOrigin', 'India');
+
+        $this->actingAsUser($admin)
+            ->patchJson("/api/v1/products/{$productId}", [
+                'warningMessage' => '',
+                'countryOfOrigin' => 'China',
+            ])
+            ->assertOk();
+
+        $this->getJson("/api/v1/products/{$productId}")
+            ->assertOk()
+            ->assertJsonPath('data.countryOfOrigin', 'China');
+    }
+
+    public function test_expiry_date_must_not_be_before_the_manufacture_date(): void
+    {
+        $category = Category::factory()->create();
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAsUser($admin)
+            ->postJson('/api/v1/products', [
+                'name' => 'Expired Before Made',
+                'price' => 100,
+                'discountedPrice' => 100,
+                'stock' => 1,
+                'categoryId' => $category->id,
+                'mfgDate' => '2026-06-01',
+                'expiryDate' => '2026-01-01',
+            ])
+            ->assertStatus(422);
+    }
+
     public function test_product_sku_must_be_unique_but_can_keep_its_own_value_on_update(): void
     {
         $admin = User::factory()->admin()->create();
@@ -507,7 +576,8 @@ class CatalogApiTest extends TestCase
             ->assertOk();
 
         Http::assertSent(fn ($request) => $request['number'] === '919800000077'
-            && str_contains($request['text'], 'has been placed successfully'));
+            && str_contains($request['text'], 'Order confirmed')
+            && str_contains($request['text'], 'has been placed'));
     }
 
     public function test_order_item_snapshots_the_tax_rate_at_order_time(): void

@@ -122,6 +122,7 @@ class ProductController extends Controller
             'name' => $product->name,
             'description' => $product->description,
             'sku' => $product->sku,
+            'itemCode' => $product->item_code,
             'unit' => $product->unit,
             'parentId' => $product->parent_id,
             'variantLabel' => $product->variant_label,
@@ -136,6 +137,10 @@ class ProductController extends Controller
             'isFreebie' => $product->is_freebie,
             'freebiePrice' => $product->freebie_price,
             'freebieMinOrderValue' => $product->freebie_min_order_value,
+            'mfgDate' => $product->mfg_date?->toDateString(),
+            'expiryDate' => $product->expiry_date?->toDateString(),
+            'warningMessage' => $product->warning_message,
+            'countryOfOrigin' => $product->country_of_origin,
             'variantsCount' => $this->variantsCount($product),
             'taxRate' => $product->tax_rate,
             'basePrice' => $product->base_price,
@@ -281,6 +286,10 @@ class ProductController extends Controller
             'is_freebie' => $data['isFreebie'] ?? false,
             'freebie_price' => $data['freebiePrice'] ?? 1,
             'freebie_min_order_value' => $data['freebieMinOrderValue'] ?? 0,
+            'mfg_date' => $data['mfgDate'] ?? null,
+            'expiry_date' => $data['expiryDate'] ?? null,
+            'warning_message' => $data['warningMessage'] ?? null,
+            'country_of_origin' => $data['countryOfOrigin'] ?? null,
         ]);
 
         return ApiResponse::success($product->load(['category', 'brand']), 'Product created successfully');
@@ -317,6 +326,10 @@ class ProductController extends Controller
             'isFreebie' => 'is_freebie',
             'freebiePrice' => 'freebie_price',
             'freebieMinOrderValue' => 'freebie_min_order_value',
+            'mfgDate' => 'mfg_date',
+            'expiryDate' => 'expiry_date',
+            'warningMessage' => 'warning_message',
+            'countryOfOrigin' => 'country_of_origin',
         ];
         foreach ($passthrough as $requestKey => $column) {
             if (array_key_exists($requestKey, $data)) {
@@ -401,6 +414,10 @@ class ProductController extends Controller
             'isFreebie' => ['sometimes', 'boolean'],
             'freebiePrice' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'freebieMinOrderValue' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'mfgDate' => ['sometimes', 'nullable', 'date'],
+            'expiryDate' => ['sometimes', 'nullable', 'date', 'after_or_equal:mfgDate'],
+            'warningMessage' => ['sometimes', 'nullable', 'string'],
+            'countryOfOrigin' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];
 
         $data = $request->validate($rules);

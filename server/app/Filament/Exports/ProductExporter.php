@@ -32,6 +32,12 @@ class ProductExporter extends Exporter
             ExportColumn::make('item_code')->label('item_code'),
             ExportColumn::make('hsn_sac_code')->label('hsn_sac_code'),
             ExportColumn::make('tax_rate_override')->label('tax_rate_override'),
+            ExportColumn::make('country_of_origin')->label('country_of_origin'),
+            ExportColumn::make('warning_message')->label('warning_message'),
+            ExportColumn::make('mfg_date')->label('mfg_date')
+                ->formatStateUsing(fn (?\Carbon\Carbon $state): ?string => $state?->toDateString()),
+            ExportColumn::make('expiry_date')->label('expiry_date')
+                ->formatStateUsing(fn (?\Carbon\Carbon $state): ?string => $state?->toDateString()),
             ExportColumn::make('variant_label')->label('variant_label'),
             ExportColumn::make('category.slug')->label('category'),
             ExportColumn::make('brand.name')->label('brand'),

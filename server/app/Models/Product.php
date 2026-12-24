@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\CatalogCache;
 use App\Support\ImageBackground;
+use App\Support\ImageWatermark;
 use App\Support\SerializesToCamelCase;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -41,7 +42,22 @@ class Product extends Model
         // see-through against the app's own background.
         static::saving(function (Product $product) {
             if ($product->isDirty('images') && ! empty($product->images)) {
+                // Flattening is idempotent (it strips transparency outright,
+                // so re-running it on an already-flattened file is a no-op)
+                // and runs on every path here, same as before.
                 ImageBackground::flattenManyToWhite('web', $product->images);
+
+                // Watermarking is NOT idempotent — stamping an already-
+                // stamped file again would double it up. Only the paths
+                // that are genuinely new in this save (not just reordered
+                // or left alone) get watermarked, ever, exactly once.
+                $original = $product->getOriginal('images');
+                $previousPaths = is_array($original) ? $original : [];
+                $newPaths = array_values(array_diff($product->images, $previousPaths));
+
+                if (! empty($newPaths)) {
+                    ImageWatermark::stampMany('web', $newPaths);
+                }
             }
         });
     }
@@ -54,6 +70,10 @@ class Product extends Model
         'item_code',
         'hsn_sac_code',
         'tax_rate_override',
+        'mfg_date',
+        'expiry_date',
+        'warning_message',
+        'country_of_origin',
         'brand_id',
         'unit',
         'parent_id',
@@ -97,6 +117,8 @@ class Product extends Model
             'discounted_price' => 'decimal:2',
             'purchase_price' => 'decimal:2',
             'tax_rate_override' => 'decimal:2',
+            'mfg_date' => 'date',
+            'expiry_date' => 'date',
             'stock' => 'integer',
             'reserved' => 'integer',
             'sort_order' => 'integer',

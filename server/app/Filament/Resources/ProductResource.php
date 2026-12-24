@@ -69,6 +69,19 @@ class ProductResource extends Resource
                             Forms\Components\TextInput::make('item_code')->maxLength(255),
                             Forms\Components\TextInput::make('hsn_sac_code')->label('HSN/SAC code')->maxLength(255)
                                 ->helperText('Required on GST invoices.'),
+                            Forms\Components\TextInput::make('country_of_origin')
+                                ->label('Country of origin')
+                                ->maxLength(255)
+                                ->default('India'),
+                            Forms\Components\DatePicker::make('mfg_date')->label('Manufacture date'),
+                            Forms\Components\DatePicker::make('expiry_date')->label('Expiry date')
+                                ->afterOrEqual('mfg_date'),
+                            Forms\Components\Textarea::make('warning_message')
+                                ->label('Warning message')
+                                ->rows(2)
+                                ->placeholder('e.g. Smoking is injurious to health')
+                                ->helperText('For regulated items (tobacco, cigarettes, etc.) — shown prominently on the product detail page. Leave blank otherwise.')
+                                ->columnSpanFull(),
                             Forms\Components\Textarea::make('description')->rows(2)->columnSpanFull(),
                             Forms\Components\TagsInput::make('tags')
                                 ->suggestions(fn () => Product::query()
@@ -222,6 +235,10 @@ class ProductResource extends Resource
                 Tables\Columns\TextColumn::make('item_code')->label('Item code')->searchable()->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('sku')->label('SKU')->searchable()->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('hsn_sac_code')->label('HSN/SAC')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('country_of_origin')->label('Country of origin')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('mfg_date')->label('Mfg date')->date()->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('expiry_date')->label('Expiry date')->date()->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('warning_message')->label('Warning')->limit(30)->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('brand.name')->label('Brand')
                     ->url(fn (Product $record) => $record->brand_id
                         ? static::getUrl('index', ['tableFilters' => ['brand' => ['value' => $record->brand_id]]])

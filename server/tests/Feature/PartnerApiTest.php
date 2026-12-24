@@ -100,10 +100,35 @@ class PartnerApiTest extends TestCase
             ->assertOk()->assertJsonCount(1, 'data');
     }
 
+    public function test_orders_index_paginates_at_20_per_page(): void
+    {
+        $partner = DeliveryPartner::factory()->create();
+
+        foreach (range(1, 25) as $i) {
+            $order = Order::factory()->create();
+            $assignment = DeliveryAssignment::create([
+                'order_id' => $order->id,
+                'delivery_partner_id' => $partner->id,
+                'status' => 'ASSIGNED',
+            ]);
+            // Stagger creation so `latest()` ordering (and therefore which
+            // orders land on which page) is deterministic.
+            $assignment->forceFill(['created_at' => now('Asia/Kolkata')->subMinutes(25 - $i)])->save();
+        }
+
+        $page1 = $this->actingAsPartner($partner)->getJson('/api/v1/partner/orders?page=1')->assertOk();
+        $this->assertCount(20, $page1->json('data'));
+
+        $page2 = $this->actingAsPartner($partner)->getJson('/api/v1/partner/orders?page=2')->assertOk();
+        $this->assertCount(5, $page2->json('data'));
+
+        $page1Ids = array_column($page1->json('data'), 'id');
+        $page2Ids = array_column($page2->json('data'), 'id');
+        $this->assertEmpty(array_intersect($page1Ids, $page2Ids));
+    }
+
     public function test_status_update_follows_forward_only_transitions_and_stamps_a_timestamp(): void
     {
-        config(['dailzo.otp_debug' => true]);
-
         $partner = DeliveryPartner::factory()->create();
         $order = Order::factory()->create(['status' => 'ASSIGNED']);
         DeliveryAssignment::create(['order_id' => $order->id, 'delivery_partner_id' => $partner->id, 'status' => 'ASSIGNED']);
@@ -115,13 +140,11 @@ class PartnerApiTest extends TestCase
         $this->assertSame('OUT_FOR_DELIVERY', $response->json('data.deliveryStatus'));
         $this->assertNotNull($response->json('data.statusChangedAt'));
         $this->assertSame('OUT_FOR_DELIVERY', $order->fresh()->status);
-        $otp = $response->json('data.deliveryOtp');
-        $this->assertNotNull($otp, 'OUT_FOR_DELIVERY should hand back the delivery OTP while OTP_DEBUG is on');
 
         // Can't go back from OUT_FOR_DELIVERY to "OUT_FOR_DELIVERY" again isn't
         // blocked, but DELIVERED -> OUT_FOR_DELIVERY (backwards) must be.
         $this->actingAsPartner($partner)
-            ->patchJson("/api/v1/partner/orders/{$order->id}/status", ['status' => 'COMPLETED', 'otp' => $otp])
+            ->patchJson("/api/v1/partner/orders/{$order->id}/status", ['status' => 'COMPLETED'])
             ->assertOk()
             ->assertJsonPath('data.deliveryStatus', 'DELIVERED');
 
@@ -130,10 +153,9 @@ class PartnerApiTest extends TestCase
             ->assertStatus(400);
     }
 
-    public function test_marking_out_for_delivery_sends_an_sms_with_the_delivery_otp(): void
+    public function test_marking_out_for_delivery_sends_an_sms(): void
     {
         config([
-            'dailzo.otp_debug' => true,
             'sms.enabled' => true,
             'sms.templates.order_out_for_delivery.dlt_template_id' => 'dlt-ofd',
         ]);
@@ -144,20 +166,17 @@ class PartnerApiTest extends TestCase
         $order = Order::factory()->create(['status' => 'ASSIGNED', 'user_id' => $customer->id]);
         DeliveryAssignment::create(['order_id' => $order->id, 'delivery_partner_id' => $partner->id, 'status' => 'ASSIGNED']);
 
-        $response = $this->actingAsPartner($partner)
+        $this->actingAsPartner($partner)
             ->patchJson("/api/v1/partner/orders/{$order->id}/status", ['status' => 'OUT_FOR_DELIVERY'])
             ->assertOk();
 
-        $otp = $response->json('data.deliveryOtp');
         Http::assertSent(fn ($request) => $request['number'] === '919800000066'
-            && str_contains($request['text'], 'out for delivery')
-            && str_contains($request['text'], $otp));
+            && str_contains($request['text'], 'out for delivery'));
     }
 
     public function test_marking_delivered_sends_an_sms(): void
     {
         config([
-            'dailzo.otp_debug' => true,
             'sms.enabled' => true,
             'sms.templates.order_out_for_delivery.dlt_template_id' => 'dlt-ofd',
             'sms.templates.order_delivered.dlt_template_id' => 'dlt-delivered',
@@ -169,55 +188,32 @@ class PartnerApiTest extends TestCase
         $order = Order::factory()->create(['status' => 'ASSIGNED', 'user_id' => $customer->id]);
         DeliveryAssignment::create(['order_id' => $order->id, 'delivery_partner_id' => $partner->id, 'status' => 'ASSIGNED']);
 
-        $otp = $this->actingAsPartner($partner)
+        $this->actingAsPartner($partner)
             ->patchJson("/api/v1/partner/orders/{$order->id}/status", ['status' => 'OUT_FOR_DELIVERY'])
-            ->json('data.deliveryOtp');
+            ->assertOk();
 
         $this->actingAsPartner($partner)
-            ->patchJson("/api/v1/partner/orders/{$order->id}/status", ['status' => 'COMPLETED', 'otp' => $otp])
+            ->patchJson("/api/v1/partner/orders/{$order->id}/status", ['status' => 'COMPLETED'])
             ->assertOk();
 
         Http::assertSent(fn ($request) => $request['number'] === '919800000055'
             && str_contains($request['text'], 'has been delivered'));
     }
 
-    public function test_completing_an_order_requires_the_delivery_otp_sent_when_it_went_out_for_delivery(): void
+    public function test_completing_an_order_does_not_require_reaching_out_for_delivery_first(): void
     {
-        config(['dailzo.otp_debug' => true]);
-
         $partner = DeliveryPartner::factory()->create();
         $order = Order::factory()->create(['status' => 'ASSIGNED']);
         DeliveryAssignment::create(['order_id' => $order->id, 'delivery_partner_id' => $partner->id, 'status' => 'ASSIGNED']);
 
-        // Straight ASSIGNED -> COMPLETED: no OTP was ever generated for this
-        // order, so there's nothing valid to check against.
-        $this->actingAsPartner($partner)
-            ->patchJson("/api/v1/partner/orders/{$order->id}/status", ['status' => 'COMPLETED', 'otp' => '1234'])
-            ->assertStatus(400)
-            ->assertJsonPath('success', false);
-
-        $otpResponse = $this->actingAsPartner($partner)
-            ->patchJson("/api/v1/partner/orders/{$order->id}/status", ['status' => 'OUT_FOR_DELIVERY'])
-            ->assertOk();
-        $realOtp = $otpResponse->json('data.deliveryOtp');
-
-        // Missing OTP.
+        // ASSIGNED -> COMPLETED directly is an allowed transition (no delivery
+        // OTP gate anymore — see ALLOWED_TRANSITIONS).
         $this->actingAsPartner($partner)
             ->patchJson("/api/v1/partner/orders/{$order->id}/status", ['status' => 'COMPLETED'])
-            ->assertStatus(400);
-
-        // Wrong OTP.
-        $this->actingAsPartner($partner)
-            ->patchJson("/api/v1/partner/orders/{$order->id}/status", ['status' => 'COMPLETED', 'otp' => 'wrong'])
-            ->assertStatus(400);
-
-        $this->assertSame('OUT_FOR_DELIVERY', $order->fresh()->status);
-
-        // Right OTP.
-        $this->actingAsPartner($partner)
-            ->patchJson("/api/v1/partner/orders/{$order->id}/status", ['status' => 'COMPLETED', 'otp' => $realOtp])
             ->assertOk()
             ->assertJsonPath('data.deliveryStatus', 'DELIVERED');
+
+        $this->assertSame('DELIVERED', $order->fresh()->status);
     }
 
     public function test_status_update_on_an_order_not_assigned_to_the_caller_is_404(): void
@@ -265,8 +261,6 @@ class PartnerApiTest extends TestCase
 
     public function test_reassign_moves_the_order_to_the_target_partner(): void
     {
-        config(['dailzo.otp_debug' => true]);
-
         $partner = DeliveryPartner::factory()->create();
         $target = DeliveryPartner::factory()->create();
         $order = Order::factory()->create();
@@ -292,16 +286,13 @@ class PartnerApiTest extends TestCase
             ->patchJson("/api/v1/partner/orders/{$order->id}/status", ['status' => 'COMPLETED'])
             ->assertStatus(404);
 
-        // New partner does — but still needs the delivery OTP to close it out.
-        $otpResponse = $this->actingAsPartner($target)
+        // New partner does.
+        $this->actingAsPartner($target)
             ->patchJson("/api/v1/partner/orders/{$order->id}/status", ['status' => 'OUT_FOR_DELIVERY'])
             ->assertOk();
 
         $this->actingAsPartner($target)
-            ->patchJson("/api/v1/partner/orders/{$order->id}/status", [
-                'status' => 'COMPLETED',
-                'otp' => $otpResponse->json('data.deliveryOtp'),
-            ])
+            ->patchJson("/api/v1/partner/orders/{$order->id}/status", ['status' => 'COMPLETED'])
             ->assertOk();
     }
 

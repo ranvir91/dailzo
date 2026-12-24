@@ -12,6 +12,7 @@ use App\Models\ServicePincode;
 use App\Models\User;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Support\Facades\Cache;
 
 class StoreOverview extends BaseWidget
 {
@@ -29,30 +30,45 @@ class StoreOverview extends BaseWidget
 
     protected function getStats(): array
     {
-        $pendingStatuses = ['PENDING', 'PAYMENT_PENDING', 'CONFIRMED', 'PROCESSING', 'PACKED'];
+        // This is the superadmin's landing page after every login — these 8
+        // aggregate queries were previously re-run on every single load. A
+        // short TTL keeps the numbers close to live while sparing repeat
+        // dashboard visits (and accidental refreshes) the full table scans.
+        $numbers = Cache::remember('atlas:dashboard:store-overview', now()->addSeconds(60), function () {
+            $pendingStatuses = ['PENDING', 'PAYMENT_PENDING', 'CONFIRMED', 'PROCESSING', 'PACKED'];
 
-        $revenue = Order::where('status', 'DELIVERED')->sum('total');
+            return [
+                'orders' => Order::count(),
+                'pendingOrders' => Order::whereIn('status', $pendingStatuses)->count(),
+                'revenue' => (float) Order::where('status', 'DELIVERED')->sum('total'),
+                'customers' => User::where('role', 'CUSTOMER')->count(),
+                'products' => Product::count(),
+                'outOfStock' => Product::where('stock', '<=', 0)->count(),
+                'pincodes' => ServicePincode::count(),
+                'activePincodes' => ServicePincode::active()->count(),
+            ];
+        });
 
         return [
-            Stat::make('Orders', Order::count())
-                ->description(Order::whereIn('status', $pendingStatuses)->count().' open')
+            Stat::make('Orders', $numbers['orders'])
+                ->description($numbers['pendingOrders'].' open')
                 ->color('primary')
                 ->url(OrderResource::getUrl()),
 
-            Stat::make('Revenue (delivered)', '₹'.number_format((float) $revenue, 2))
+            Stat::make('Revenue (delivered)', '₹'.number_format($numbers['revenue'], 2))
                 ->color('success')
                 ->url(OrderResource::getUrl()),
 
-            Stat::make('Customers', User::where('role', 'CUSTOMER')->count())
+            Stat::make('Customers', $numbers['customers'])
                 ->url(UserResource::getUrl()),
 
-            Stat::make('Products', Product::count())
-                ->description(Product::where('stock', '<=', 0)->count().' out of stock')
-                ->color(Product::where('stock', '<=', 0)->exists() ? 'warning' : 'gray')
+            Stat::make('Products', $numbers['products'])
+                ->description($numbers['outOfStock'].' out of stock')
+                ->color($numbers['outOfStock'] > 0 ? 'warning' : 'gray')
                 ->url(ProductResource::getUrl()),
 
-            Stat::make('Pincodes', ServicePincode::count())
-                ->description(ServicePincode::active()->count().' active')
+            Stat::make('Pincodes', $numbers['pincodes'])
+                ->description($numbers['activePincodes'].' active')
                 ->color('gray')
                 ->url(ServicePincodeResource::getUrl()),
         ];
