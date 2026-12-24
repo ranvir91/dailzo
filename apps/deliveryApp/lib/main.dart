@@ -62,7 +62,7 @@ class _DailzoPartnerAppState extends State<DailzoPartnerApp> {
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Dailzu Partner',
+      title: 'Dailzu Delivery Partner',
       theme: ThemeData(useMaterial3: true, colorScheme: colorScheme),
       home: !_ready
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))

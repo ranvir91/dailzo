@@ -93,42 +93,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     }
   }
 
-  Future<void> _showDeliveryOtpDialog(String otp) async {
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delivery OTP sent'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'No SMS gateway is configured yet, so here is the OTP that would '
-              'normally be texted to the customer. Ask them for it when you '
-              'arrive, then enter it to mark the order complete.',
-            ),
-            const SizedBox(height: 12),
-            Center(
-              child: Text(
-                otp,
-                style: const TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 6,
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Got it'),
-          ),
-        ],
-      ),
-    );
+  Future<void> _callCustomer(String phone) async {
+    final uri = Uri(scheme: 'tel', path: phone);
+    final launched = await launchUrl(uri);
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the dialer.')),
+      );
+    }
   }
 
   Future<void> _markOutForDelivery() async {
@@ -150,15 +122,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       if (!mounted) return;
       setState(() => _order = updated);
       _syncLocationTimer();
-      if (updated.deliveryOtp != null && updated.deliveryOtp!.isNotEmpty) {
-        await _showDeliveryOtpDialog(updated.deliveryOtp!);
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content:
-                  Text('Order marked out for delivery. OTP sent to customer.')),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Order marked out for delivery.')),
+      );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -170,7 +136,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   Future<void> _markComplete() async {
-    final result = await showModalBottomSheet<({String otp, String comment})>(
+    final result = await showModalBottomSheet<({String comment})>(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
@@ -185,7 +151,6 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       final updated = await ApiService.instance.updateOrderStatus(
         orderId: _order.id,
         status: 'COMPLETED',
-        otp: result.otp,
         comment: result.comment.isEmpty ? null : result.comment,
       );
       if (!mounted) return;
@@ -310,7 +275,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                             children: [
                               const Icon(Icons.call_outlined, size: 14),
                               const SizedBox(width: 6),
-                              Text(order.customerPhone),
+                              Expanded(child: Text(order.customerPhone)),
+                              FilledButton.icon(
+                                onPressed: () => _callCustomer(order.customerPhone),
+                                icon: const Icon(Icons.call, size: 16),
+                                label: const Text('Call'),
+                                style: FilledButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ),
                             ],
                           ),
                         ],
@@ -321,17 +295,19 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                             const Icon(Icons.location_on_outlined, size: 14),
                             const SizedBox(width: 6),
                             Expanded(child: Text(order.addressLine)),
-                            if (order.hasAddressLocation)
-                              IconButton(
-                                onPressed: () => _openAddressInMaps(order),
-                                icon: const Icon(Icons.directions_outlined, size: 18),
-                                tooltip: 'Open in Maps',
-                                visualDensity: VisualDensity.compact,
-                                constraints: const BoxConstraints(),
-                                padding: EdgeInsets.zero,
-                              ),
                           ],
                         ),
+                        if (order.hasAddressLocation) ...[
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: () => _openAddressInMaps(order),
+                              icon: const Icon(Icons.directions_outlined, size: 18),
+                              label: const Text('Get Direction'),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -515,12 +491,10 @@ class _CompleteOrderSheet extends StatefulWidget {
 }
 
 class _CompleteOrderSheetState extends State<_CompleteOrderSheet> {
-  final _otpController = TextEditingController();
   final _commentController = TextEditingController();
 
   @override
   void dispose() {
-    _otpController.dispose();
     _commentController.dispose();
     super.dispose();
   }
@@ -544,20 +518,8 @@ class _CompleteOrderSheetState extends State<_CompleteOrderSheet> {
                   .titleMedium
                   ?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
-          const Text(
-              'Ask the customer for the OTP sent when the order went out for delivery.'),
+          const Text('Confirm the order has been handed over to the customer.'),
           const SizedBox(height: 16),
-          TextField(
-            controller: _otpController,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Delivery OTP',
-              prefixIcon: Icon(Icons.password_outlined),
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
           TextField(
             controller: _commentController,
             maxLines: 2,
@@ -570,18 +532,8 @@ class _CompleteOrderSheetState extends State<_CompleteOrderSheet> {
           SizedBox(
             width: double.infinity,
             child: FilledButton(
-              onPressed: () {
-                final otp = _otpController.text.trim();
-                if (otp.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                        content: Text('Enter the OTP the customer gave you.')),
-                  );
-                  return;
-                }
-                Navigator.of(context)
-                    .pop((otp: otp, comment: _commentController.text.trim()));
-              },
+              onPressed: () => Navigator.of(context)
+                  .pop((comment: _commentController.text.trim())),
               child: const Text('Confirm delivery'),
             ),
           ),

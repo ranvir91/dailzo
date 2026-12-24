@@ -91,7 +91,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 18),
                         Text(
-                          'Dailzu Partner',
+                          'Dailzu Delivery Partner',
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                                 fontWeight: FontWeight.w800,
@@ -201,7 +201,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Dailzu Partner',
+            'Dailzu Delivery Partner',
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: Colors.grey.shade500,
                   fontWeight: FontWeight.w600,

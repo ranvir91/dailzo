@@ -11,6 +11,6 @@ void main() {
     await tester.pumpAndSettle();
 
     // Shown twice by design: once in the header, once in the footer.
-    expect(find.text('Dailzu Partner'), findsNWidgets(2));
+    expect(find.text('Dailzu Delivery Partner'), findsNWidgets(2));
   });
 }

@@ -53,10 +53,11 @@ class ApiService {
   }
 
   /// [date] is `YYYY-MM-DD`; omit for today. [status] is one of ALL,
-  /// MY_ORDERS, PENDING, COMPLETED, OUT_FOR_DELIVERY.
+  /// MY_ORDERS, PENDING, COMPLETED, OUT_FOR_DELIVERY. [page] is 1-based;
+  /// the backend returns up to 20 per page (see PartnerOrderController).
   Future<List<PartnerOrder>> fetchOrders(
-      {String? date, String status = 'ALL'}) async {
-    final query = <String, String>{'status': status};
+      {String? date, String status = 'ALL', int page = 1}) async {
+    final query = <String, String>{'status': status, 'page': '$page'};
     if (date != null && date.isNotEmpty) query['date'] = date;
     final json = await _request(
       method: 'GET',
@@ -72,21 +73,16 @@ class ApiService {
         .toList();
   }
 
-  /// Moves an order to OUT_FOR_DELIVERY or COMPLETED. [otp] is required by
-  /// the backend for COMPLETED — the delivery OTP the customer was sent (or
-  /// read back from the previous OUT_FOR_DELIVERY response while running
-  /// against a dev backend with OTP_DEBUG on).
+  /// Moves an order to OUT_FOR_DELIVERY or COMPLETED.
   Future<PartnerOrder> updateOrderStatus({
     required String orderId,
     required String status,
     String? comment,
-    String? otp,
   }) async {
     final body = <String, dynamic>{'status': status};
     if (comment != null && comment.trim().isNotEmpty) {
       body['comment'] = comment.trim();
     }
-    if (otp != null && otp.trim().isNotEmpty) body['otp'] = otp.trim();
 
     final json = await _request(
       method: 'PATCH',

@@ -44,7 +44,6 @@ class PartnerOrder {
     required this.addressLine,
     required this.items,
     required this.notes,
-    this.deliveryOtp,
     this.addressLatitude,
     this.addressLongitude,
   });
@@ -61,12 +60,6 @@ class PartnerOrder {
   final String addressLine;
   final List<OrderLineItem> items;
   final List<OrderComment> notes;
-
-  /// Only ever populated in the response to the status-update call that just
-  /// moved this order to OUT_FOR_DELIVERY, and only while the backend is
-  /// running with OTP_DEBUG on (no SMS gateway wired up yet) — never present
-  /// on the plain orders list. Null everywhere else.
-  final String? deliveryOtp;
 
   /// Null whenever the customer's saved address has no pin dropped on it
   /// (older addresses, or ones added before the map picker existed).
@@ -153,7 +146,6 @@ class PartnerOrder {
               .map(OrderComment.fromJson)
               .toList()
           : const [],
-      deliveryOtp: json['deliveryOtp']?.toString(),
     );
   }
 

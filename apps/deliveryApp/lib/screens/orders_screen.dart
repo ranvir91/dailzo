@@ -28,16 +28,30 @@ const _statusFilters = [
 ];
 
 class _OrdersScreenState extends State<OrdersScreen> {
+  static const _pageSize = 20;
+
   String _status = 'ALL';
   DateTime _selectedDate = DateTime.now();
   bool _loading = false;
+  bool _loadingMore = false;
   String? _error;
   List<PartnerOrder> _orders = const [];
+  int _page = 1;
+  bool _hasMore = true;
+
+  final _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _loadOrders();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   String get _dateParam {
@@ -54,6 +68,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
         _selectedDate.day == now.day;
   }
 
+  void _onScroll() {
+    if (!_hasMore || _loadingMore || _loading) return;
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 300) {
+      _loadMore();
+    }
+  }
+
   Future<void> _loadOrders() async {
     setState(() {
       _loading = true;
@@ -61,14 +84,35 @@ class _OrdersScreenState extends State<OrdersScreen> {
     });
     try {
       final orders = await ApiService.instance
-          .fetchOrders(date: _dateParam, status: _status);
+          .fetchOrders(date: _dateParam, status: _status, page: 1);
       if (!mounted) return;
-      setState(() => _orders = orders);
+      setState(() {
+        _orders = orders;
+        _page = 1;
+        _hasMore = orders.length >= _pageSize;
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadMore() async {
+    setState(() => _loadingMore = true);
+    try {
+      final nextPage = _page + 1;
+      final more = await ApiService.instance
+          .fetchOrders(date: _dateParam, status: _status, page: nextPage);
+      if (!mounted) return;
+      setState(() {
+        _orders = [..._orders, ...more];
+        _page = nextPage;
+        _hasMore = more.length >= _pageSize;
+      });
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
     }
   }
 
@@ -119,7 +163,24 @@ class _OrdersScreenState extends State<OrdersScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Hi, ${ApiService.instance.partnerName}'),
+        titleSpacing: 12,
+        title: Row(
+          children: [
+            Image.asset(
+              'assets/branding/Dailzu_logo.png',
+              width: 56,
+              height: 28,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Hi, ${ApiService.instance.partnerName}',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Logout',
@@ -230,6 +291,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       return RefreshIndicator(
         onRefresh: _loadOrders,
         child: ListView(
+          controller: _scrollController,
           children: const [
             SizedBox(height: 160),
             Icon(Icons.inbox_outlined, size: 48, color: Colors.grey),
@@ -243,10 +305,23 @@ class _OrdersScreenState extends State<OrdersScreen> {
     return RefreshIndicator(
       onRefresh: _loadOrders,
       child: ListView.separated(
+        controller: _scrollController,
         padding: const EdgeInsets.all(12),
-        itemCount: _orders.length,
+        itemCount: _orders.length + (_hasMore ? 1 : 0),
         separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
+          if (index >= _orders.length) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            );
+          }
           final order = _orders[index];
           return _OrderCard(order: order, onTap: () => _openOrder(order));
         },
