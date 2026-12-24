@@ -178,6 +178,7 @@ class _HomeScreenState extends State<HomeScreen> {
   double _minOrderValue = 0;
   double _deliveryCharges = 0;
   int _maxFreebieQuantityPerOrder = 1;
+  List<String> _paymentMethods = const ['COD', 'UPI', 'Cards'];
   AcquisitionStatus? _acquisitionStatus;
   // Guards against pushing a second RewardRevealScreen on top of one
   // already open across repeated _loadData() calls (e.g. pull-to-refresh)
@@ -341,6 +342,7 @@ class _HomeScreenState extends State<HomeScreen> {
         double minOrderValue,
         double deliveryCharges,
         int maxFreebieQuantityPerOrder,
+        List<String> paymentMethods,
       });
       final fetchedProducts = results[1] as List<Product>;
       setState(() {
@@ -362,6 +364,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _minOrderValue = storeSettings.minOrderValue;
         _deliveryCharges = storeSettings.deliveryCharges;
         _maxFreebieQuantityPerOrder = storeSettings.maxFreebieQuantityPerOrder;
+        _paymentMethods = storeSettings.paymentMethods;
         if (_selectedPincode.isEmpty && pincodes.isNotEmpty) {
           _selectedPincode = pincodes.first.pincode;
         }
@@ -755,6 +758,7 @@ class _HomeScreenState extends State<HomeScreen> {
           minOrderValue: _minOrderValue,
           deliveryCharges: _deliveryCharges,
           maxFreebieQuantityPerOrder: _maxFreebieQuantityPerOrder,
+          paymentMethods: _paymentMethods,
           onAddAddress: _addAddressFromCheckout,
           onOrderPlaced: () async {
             await _refreshCart();
@@ -1501,11 +1505,13 @@ class _HomeScreenState extends State<HomeScreen> {
         required String name,
         required String phone,
         required String gender,
+        String? email,
       }) async {
         final updated = await ApiService.instance.updateProfile(
           name: name,
           phone: phone,
           gender: gender,
+          email: email,
         );
         if (mounted) setState(() => _profile = updated);
         await _loadData();

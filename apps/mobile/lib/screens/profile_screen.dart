@@ -42,6 +42,7 @@ class ProfileScreen extends StatefulWidget {
     required String name,
     required String phone,
     required String gender,
+    String? email,
   }) onSaveProfile;
   final Future<Address> Function({
     required String label,
@@ -112,10 +113,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _saveProfile() async {
     setState(() => _saving = true);
     try {
+      final emailText = _emailController.text.trim();
       await widget.onSaveProfile(
         name: _nameController.text.trim(),
         phone: _phoneController.text.trim(),
         gender: _gender,
+        email: emailText.isEmpty ? null : emailText,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile updated successfully')));
@@ -457,12 +460,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(height: 10),
                     TextField(
                       controller: _phoneController,
-                      decoration: const InputDecoration(labelText: 'Mobile'),
+                      enabled: false,
+                      decoration: const InputDecoration(
+                        labelText: 'Mobile',
+                        helperText: 'Your mobile number can\'t be changed here.',
+                      ),
                     ),
                     const SizedBox(height: 10),
                     TextField(
                       controller: _emailController,
-                      enabled: false,
+                      keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(labelText: 'Email'),
                     ),
                     const SizedBox(height: 10),

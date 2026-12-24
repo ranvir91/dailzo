@@ -21,6 +21,7 @@ class CheckoutScreen extends StatefulWidget {
     this.minOrderValue = 0,
     this.deliveryCharges = 0,
     this.maxFreebieQuantityPerOrder = 1,
+    this.paymentMethods = const ['COD', 'UPI', 'Cards'],
   });
 
   final Cart cart;
@@ -40,12 +41,18 @@ class CheckoutScreen extends StatefulWidget {
   final double deliveryCharges;
   final int maxFreebieQuantityPerOrder;
 
+  /// Store-configured list of payment methods (Atlas > Settings > App &
+  /// operations), in the exact string form the order/payment APIs expect —
+  /// not a hardcoded fixed set, so adding/removing one in Atlas takes
+  /// effect here without an app update.
+  final List<String> paymentMethods;
+
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
 }
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
-  String _paymentMethod = 'COD';
+  late String _paymentMethod;
   String? _selectedAddressId;
   Coupon? _selectedCoupon;
   bool _isSubmitting = false;
@@ -56,6 +63,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void initState() {
     super.initState();
     _addresses = widget.addresses;
+    _paymentMethod = widget.paymentMethods.isNotEmpty
+        ? widget.paymentMethods.first
+        : 'COD';
     _selectDefaultAddress();
   }
 
@@ -249,11 +259,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     Text('Payment method', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
                     SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(value: 'COD', label: Text('COD')),
-                        ButtonSegment(value: 'UPI', label: Text('UPI')),
-                        ButtonSegment(value: 'CARD', label: Text('Card')),
-                      ],
+                      segments: widget.paymentMethods
+                          .map((method) => ButtonSegment(
+                                value: method,
+                                label: Text(method),
+                              ))
+                          .toList(),
                       selected: {_paymentMethod},
                       onSelectionChanged: (value) => setState(() => _paymentMethod = value.first),
                     ),

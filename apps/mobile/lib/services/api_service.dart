@@ -76,17 +76,24 @@ class ApiService {
         double minOrderValue,
         double deliveryCharges,
         int maxFreebieQuantityPerOrder,
+        List<String> paymentMethods,
       })> fetchStoreSettings() async {
+    const fallbackPaymentMethods = ['COD', 'UPI', 'Cards'];
     const fallback = (
       minOrderValueEnabled: false,
       minOrderValue: 0.0,
       deliveryCharges: 0.0,
       maxFreebieQuantityPerOrder: 1,
+      paymentMethods: fallbackPaymentMethods,
     );
     try {
       final json = await _request(method: 'GET', path: '/settings/store');
       final data = json['data'];
       if (data is Map<String, dynamic>) {
+        final paymentMethods = (data['paymentMethods'] as List?)
+            ?.whereType<String>()
+            .where((method) => method.trim().isNotEmpty)
+            .toList();
         return (
           minOrderValueEnabled: data['minOrderValueEnabled'] == true,
           minOrderValue:
@@ -97,6 +104,9 @@ class ApiService {
           maxFreebieQuantityPerOrder: int.tryParse(
                   data['maxFreebieQuantityPerOrder']?.toString() ?? '1') ??
               1,
+          paymentMethods: (paymentMethods == null || paymentMethods.isEmpty)
+              ? fallbackPaymentMethods
+              : paymentMethods,
         );
       }
       return fallback;
@@ -150,12 +160,17 @@ class ApiService {
     required String name,
     required String phone,
     required String gender,
+    String? email,
   }) async {
     final userId = await _resolveCheckoutUserId();
     final body = <String, dynamic>{
       'name': name,
       'phone': phone,
       'gender': gender,
+      // Always sent (even as null, to clear it) — the backend's 'email'
+      // rule is 'sometimes'+'nullable', so an explicit JSON null is valid
+      // and distinct from omitting the key (which would leave it untouched).
+      'email': email,
     };
 
     try {

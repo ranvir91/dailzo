@@ -68,4 +68,46 @@ void main() {
     );
     expect(placeOrderButton.onPressed, isNull);
   });
+
+  testWidgets(
+      'renders the payment methods passed in (from Atlas store settings), not a hardcoded list',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: CheckoutScreen(
+        cart: Cart(id: 'cart-1', items: [
+          CartItem(id: 'item-1', productId: 'p1', quantity: 1),
+        ]),
+        productsById: {
+          'p1': Product(
+            id: 'p1',
+            name: 'Milk',
+            description: '',
+            sku: '',
+            price: 50,
+            discountedPrice: 50,
+            stock: 10,
+            reserved: 0,
+            categoryId: 'c1',
+            category: 'Dairy',
+            imageUrls: const [],
+          ),
+        },
+        addresses: const [],
+        coupons: const [],
+        onOrderPlaced: () async {},
+        onAddAddress: () async {},
+        paymentMethods: const ['COD', 'Wallet'],
+      ),
+    ));
+
+    expect(find.text('COD'), findsOneWidget);
+    expect(find.text('Wallet'), findsOneWidget);
+    expect(find.text('UPI'), findsNothing);
+    expect(find.text('Card'), findsNothing);
+  });
 }
