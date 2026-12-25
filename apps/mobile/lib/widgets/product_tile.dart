@@ -117,30 +117,9 @@ class ProductTile extends StatelessWidget {
     );
   }
 
-  // Mirrors _buildDiscountBadge()'s look, pinned to the opposite corner —
-  // tells a shopper there are other pack sizes without opening the product.
-  Widget _buildVariantsBadge() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        '${product.variantsCount} sizes',
-        style: const TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w700,
-          fontSize: 9,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final hasDiscount = product.discountPercent > 0;
-    final hasMultipleVariants = product.hasVariants && product.variantsCount > 1;
 
     return GestureDetector(
       onTap: onTap,
@@ -165,8 +144,6 @@ class ProductTile extends StatelessWidget {
                   ),
                   if (hasDiscount)
                     Positioned(top: 4, left: 4, child: _buildDiscountBadge()),
-                  if (hasMultipleVariants)
-                    Positioned(top: 4, right: 4, child: _buildVariantsBadge()),
                 ],
               ),
               const SizedBox(height: 8),

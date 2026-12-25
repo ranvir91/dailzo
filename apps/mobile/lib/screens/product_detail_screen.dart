@@ -17,6 +17,7 @@ class ProductDetailScreen extends StatefulWidget {
   });
 
   final Product product;
+
   // Fetches other products in the same category, resolved server-side from
   // this product's own id (see ProductController::similar()) — the product
   // no longer carries its own categoryId in the API response.
@@ -41,11 +42,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   void initState() {
     super.initState();
     _cartItemCount = widget.cartItemCount;
-    _selected = widget.product;
     // The product the app fetched directly embeds its own pack-size
     // siblings in `variants` (see ProductController::show()); a variant
     // itself has an empty `variants` list, so this only ever runs once.
     _packSizes = [widget.product, ...widget.product.variants];
+    _selected = widget.product;
     _loadSimilarProducts();
   }
 
@@ -294,8 +295,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 crossAxisCount: 2,
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                // Tall enough for a 2-line product name — see the same
-                // note on the home page's grid.
                 childAspectRatio: 0.60,
               ),
               itemBuilder: (_, index) {

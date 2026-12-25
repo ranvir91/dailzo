@@ -156,7 +156,7 @@ class ProductResource extends Resource
                                     ignoreRecord: true,
                                 )
                                 ->searchable()->preload()
-                                ->helperText('Leave blank for a standalone product. Pick an existing product to make this a different pack size of it (e.g. link "Aata 10kg" to "Aata 5kg") — it still gets its own price, stock and SKU; the app shows them together as a pack-size picker.'),
+                                ->helperText('Leave blank for a standalone product. Pick an existing product to make this a different pack size of it (e.g. link "Aata 10kg" to "Aata 5kg") — both still show up as their own separate, searchable products with their own price, stock and SKU; linking them only adds a "switch pack size" option on each other\'s product page.'),
                             Forms\Components\TextInput::make('variant_label')
                                 ->label('Variant label')
                                 ->maxLength(255)

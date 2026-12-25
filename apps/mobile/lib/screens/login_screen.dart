@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -22,19 +24,41 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  static const _resendCooldownSeconds = 30;
+
   final _phoneController = TextEditingController();
   final _otpController = TextEditingController();
   bool _sendingOtp = false;
   bool _loggingIn = false;
   bool _otpSent = false;
+  int _resendCooldown = 0;
+  Timer? _cooldownTimer;
 
   bool get _isPhoneValid => RegExp(r'^\d{10}$').hasMatch(_phoneController.text.trim());
 
   @override
   void dispose() {
+    _cooldownTimer?.cancel();
     _phoneController.dispose();
     _otpController.dispose();
     super.dispose();
+  }
+
+  void _startResendCooldown() {
+    _cooldownTimer?.cancel();
+    setState(() => _resendCooldown = _resendCooldownSeconds);
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendCooldown <= 1) {
+        timer.cancel();
+        setState(() => _resendCooldown = 0);
+      } else {
+        setState(() => _resendCooldown -= 1);
+      }
+    });
   }
 
   Future<void> _sendOtp() async {
@@ -49,6 +73,7 @@ class _LoginScreenState extends State<LoginScreen> {
       await ApiService.instance.sendOtp(phone: _phoneController.text.trim());
       if (!mounted) return;
       setState(() => _otpSent = true);
+      _startResendCooldown();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('OTP sent to your phone.')),
       );
@@ -191,14 +216,18 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               const SizedBox(height: 12),
                               ElevatedButton(
-                                onPressed: _sendingOtp ? null : _sendOtp,
+                                onPressed: (_sendingOtp || _resendCooldown > 0) ? null : _sendOtp,
                                 child: _sendingOtp
                                     ? const SizedBox(
                                         width: 18,
                                         height: 18,
                                         child: CircularProgressIndicator(strokeWidth: 2),
                                       )
-                                    : Text(_otpSent ? 'Resend OTP' : 'Send OTP'),
+                                    : Text(
+                                        _resendCooldown > 0
+                                            ? 'Resend OTP in ${_resendCooldown}s'
+                                            : (_otpSent ? 'Resend OTP' : 'Send OTP'),
+                                      ),
                               ),
                               const SizedBox(height: 16),
                               TextField(

@@ -37,6 +37,7 @@ import 'theme/app_theme.dart';
 import 'widgets/acquisition_banner.dart';
 import 'widgets/freebie_unlocked_sheet.dart';
 import 'widgets/image_placeholder.dart';
+import 'widgets/notice_banner.dart';
 import 'widgets/product_tile.dart';
 
 void main() {
@@ -179,6 +180,8 @@ class _HomeScreenState extends State<HomeScreen> {
   double _deliveryCharges = 0;
   int _maxFreebieQuantityPerOrder = 1;
   List<String> _paymentMethods = const ['COD', 'UPI', 'Cards'];
+  bool _noticeEnabled = false;
+  String _noticeMessage = '';
   AcquisitionStatus? _acquisitionStatus;
   // Guards against pushing a second RewardRevealScreen on top of one
   // already open across repeated _loadData() calls (e.g. pull-to-refresh)
@@ -343,6 +346,8 @@ class _HomeScreenState extends State<HomeScreen> {
         double deliveryCharges,
         int maxFreebieQuantityPerOrder,
         List<String> paymentMethods,
+        bool noticeEnabled,
+        String noticeMessage,
       });
       final fetchedProducts = results[1] as List<Product>;
       setState(() {
@@ -365,6 +370,8 @@ class _HomeScreenState extends State<HomeScreen> {
         _deliveryCharges = storeSettings.deliveryCharges;
         _maxFreebieQuantityPerOrder = storeSettings.maxFreebieQuantityPerOrder;
         _paymentMethods = storeSettings.paymentMethods;
+        _noticeEnabled = storeSettings.noticeEnabled;
+        _noticeMessage = storeSettings.noticeMessage;
         if (_selectedPincode.isEmpty && pincodes.isNotEmpty) {
           _selectedPincode = pincodes.first.pincode;
         }
@@ -530,14 +537,6 @@ class _HomeScreenState extends State<HomeScreen> {
   /// size the customer wants, so if the product has others (see
   /// [Product.hasVariants]) this opens its detail page's picker instead of
   /// guessing — otherwise it adds this exact product straight away.
-  Future<void> _addToCartOrPickPackSize(Product product) async {
-    if (product.hasVariants) {
-      await _openProduct(product);
-      return;
-    }
-    await _addToCart(product);
-  }
-
   Future<void> _removeCartItem(String itemId) async {
     await ApiService.instance.removeCartItem(itemId);
     await _refreshCart();
@@ -687,11 +686,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openProduct(Product product) async {
     final isServiceable = ApiService.instance
         .isPincodeServiceable(_selectedPincode, _serviceablePincodes);
-    // The catalog listing hides pack-size/weight variants and doesn't embed
-    // them — only the single-product endpoint does (see
-    // ProductController::show()) — so re-fetch before opening the detail
-    // screen. Falls back to the list's copy if the product can't be
-    // refetched (e.g. offline).
+    // The catalog listing doesn't embed sibling pack sizes — only the
+    // single-product endpoint does (see ProductController::show()) — so
+    // re-fetch before opening the detail screen. Falls back to the list's
+    // copy if the product can't be refetched (e.g. offline).
     final detailed = await ApiService.instance.fetchProduct(product.id);
     if (!mounted) return;
     if (detailed != null && detailed.variants.isNotEmpty) {
@@ -728,7 +726,7 @@ class _HomeScreenState extends State<HomeScreen> {
           title: offer.title,
           onLoadPage: (tag, page) =>
               ApiService.instance.fetchProducts(tag: tag, page: page),
-          onAddToCart: _addToCartOrPickPackSize,
+          onAddToCart: _addToCart,
           onOpenProduct: _openProduct,
           isServiceable: isServiceable,
         ),
@@ -1249,6 +1247,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
+                if (_noticeEnabled && _noticeMessage.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  NoticeBanner(message: _noticeMessage),
+                ],
                 if (_acquisitionStatus?.bannerMessage != null) ...[
                   const SizedBox(height: 10),
                   AcquisitionBanner(message: _acquisitionStatus!.bannerMessage!),
@@ -1296,8 +1298,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       return ProductTile(
                         product: product,
                         onTap: () async => _openProduct(product),
-                        onAddToCart: () async =>
-                            _addToCartOrPickPackSize(product),
+                        onAddToCart: () async => _addToCart(product),
                         isServiceable: isServiceable,
                       );
                     },

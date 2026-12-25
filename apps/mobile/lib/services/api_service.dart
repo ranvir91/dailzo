@@ -77,6 +77,8 @@ class ApiService {
         double deliveryCharges,
         int maxFreebieQuantityPerOrder,
         List<String> paymentMethods,
+        bool noticeEnabled,
+        String noticeMessage,
       })> fetchStoreSettings() async {
     const fallbackPaymentMethods = ['COD', 'UPI', 'Cards'];
     const fallback = (
@@ -85,6 +87,8 @@ class ApiService {
       deliveryCharges: 0.0,
       maxFreebieQuantityPerOrder: 1,
       paymentMethods: fallbackPaymentMethods,
+      noticeEnabled: false,
+      noticeMessage: '',
     );
     try {
       final json = await _request(method: 'GET', path: '/settings/store');
@@ -107,6 +111,8 @@ class ApiService {
           paymentMethods: (paymentMethods == null || paymentMethods.isEmpty)
               ? fallbackPaymentMethods
               : paymentMethods,
+          noticeEnabled: data['noticeEnabled'] == true,
+          noticeMessage: (data['noticeMessage'] as String?)?.trim() ?? '',
         );
       }
       return fallback;

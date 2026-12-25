@@ -53,11 +53,13 @@ class ProductController extends Controller
 
         $fetch = function () use ($page, $categoryId, $search, $tag, $excludeId, $sort, $onlyFreebies) {
             // Variant children (parent_id set — e.g. "Aata 10kg" under "Aata
-            // 5kg") are hidden from the main catalog listing: the app surfaces
-            // them as a pack-size picker on the parent's own detail page
-            // instead (see show() below), not as separate catalog entries.
-            $query = Product::active()->whereNull('parent_id')->with(['category', 'brand'])
-                ->withCount('variants');
+            // 5kg") are full catalog entries in their own right, same as any
+            // other product — browse and search both need to find them
+            // individually (a customer searching "Savlon 500ml" expects that
+            // exact size to show up, not just the family head). parent_id is
+            // only used to group siblings on a product's own detail page
+            // (see show() below), never to hide them from the listing.
+            $query = Product::active()->with(['category', 'brand'])->withCount('variants');
 
             if ($categoryId !== '') {
                 $query->where('category_id', $categoryId);
@@ -241,9 +243,21 @@ class ProductController extends Controller
 
     public function show(string $id): JsonResponse
     {
+        $requested = Product::active()->find($id);
+        if (! $requested) {
+            return ApiResponse::success(null, 'Product not found');
+        }
+
+        // $id may be a variant's own id — every pack size is its own catalog
+        // tile now (see index()), so this is the normal path, not an edge
+        // case. Variants aren't siblings of each other, only children of the
+        // family head, so resolve to the head first to always return the
+        // full sibling list regardless of which family member was requested.
+        $headId = $requested->parent_id ?? $requested->id;
+
         $product = Product::active()
             ->with(['category', 'brand', 'variants.category', 'variants.brand'])
-            ->find($id);
+            ->find($headId);
 
         return ApiResponse::success(
             $product ? $this->presentProduct($product) : null,

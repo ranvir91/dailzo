@@ -86,6 +86,8 @@ class ManageStoreSettings extends Page implements HasForms
             'pan' => $s->pan,
             'fssai_license' => $s->fssai_license,
             'cin' => $s->cin,
+            'notice_enabled' => $s->notice_enabled,
+            'notice_message' => $s->notice_message,
         ]);
     }
 
@@ -189,6 +191,22 @@ class ManageStoreSettings extends Page implements HasForms
                                         ->label('Maintenance mode')
                                         ->helperText('When on, the mobile app shows a maintenance screen.'),
                                 ])->columns(2),
+
+                                Section::make('Notice')
+                                    ->description('A short message shown to every customer in the mobile app home screen — e.g. a holiday delivery schedule or a planned outage. Off by default.')
+                                    ->schema([
+                                        Toggle::make('notice_enabled')
+                                            ->label('Show notice in app')
+                                            ->live()
+                                            ->columnSpanFull(),
+                                        Textarea::make('notice_message')
+                                            ->label('Message')
+                                            ->rows(2)
+                                            ->maxLength(500)
+                                            ->visible(fn ($get) => $get('notice_enabled'))
+                                            ->required(fn ($get) => $get('notice_enabled'))
+                                            ->columnSpanFull(),
+                                    ]),
 
                                 Section::make('Delivery tracking')
                                     ->description('Lets customers watch their delivery partner move live on a map once an order is out for delivery.')

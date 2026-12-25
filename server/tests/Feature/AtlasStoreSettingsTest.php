@@ -82,6 +82,26 @@ class AtlasStoreSettingsTest extends TestCase
         Storage::disk('web')->assertExists(StoreSetting::current()->invoice_signature);
     }
 
+    public function test_a_notice_message_can_be_enabled_from_atlas(): void
+    {
+        Livewire::test(ManageStoreSettings::class)
+            ->fillForm(['notice_enabled' => true, 'notice_message' => 'Delivery closed on 26th Dec.'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $settings = StoreSetting::current();
+        $this->assertTrue($settings->notice_enabled);
+        $this->assertSame('Delivery closed on 26th Dec.', $settings->notice_message);
+    }
+
+    public function test_a_notice_message_is_required_once_enabled(): void
+    {
+        Livewire::test(ManageStoreSettings::class)
+            ->fillForm(['notice_enabled' => true, 'notice_message' => ''])
+            ->call('save')
+            ->assertHasFormErrors(['notice_message']);
+    }
+
     public function test_the_sms_balance_is_only_fetched_on_demand_and_then_displayed(): void
     {
         config(['sms.balance_url' => 'https://gateway.example.test/GetBalance', 'sms.api_key' => 'test-key']);

@@ -31,4 +31,24 @@ class StoreSettingsApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.paymentMethods', ['COD', 'Wallet']);
     }
+
+    public function test_the_notice_is_off_by_default(): void
+    {
+        $this->getJson('/api/v1/settings/store')
+            ->assertOk()
+            ->assertJsonPath('data.noticeEnabled', false);
+    }
+
+    public function test_an_atlas_configured_notice_is_reflected_on_the_public_endpoint(): void
+    {
+        StoreSetting::current()->update([
+            'notice_enabled' => true,
+            'notice_message' => 'Delivery closed on 26th Dec.',
+        ]);
+
+        $this->getJson('/api/v1/settings/store')
+            ->assertOk()
+            ->assertJsonPath('data.noticeEnabled', true)
+            ->assertJsonPath('data.noticeMessage', 'Delivery closed on 26th Dec.');
+    }
 }

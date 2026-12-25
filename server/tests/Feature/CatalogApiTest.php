@@ -259,7 +259,7 @@ class CatalogApiTest extends TestCase
             ->assertJsonPath('data', null);
     }
 
-    public function test_pack_size_variants_are_hidden_from_the_listing_but_embedded_in_their_parents_show(): void
+    public function test_pack_size_variants_appear_in_the_listing_as_their_own_catalog_entry_and_in_their_parents_show(): void
     {
         $category = Category::factory()->create();
         $parent = Product::factory()->create([
@@ -271,9 +271,10 @@ class CatalogApiTest extends TestCase
         ]);
 
         $listing = $this->getJson('/api/v1/products')->assertOk()->json('data');
-        $this->assertCount(1, $listing);
-        $this->assertSame($parent->id, $listing[0]['id']);
-        $this->assertTrue($listing[0]['hasVariants']);
+        $this->assertCount(2, $listing);
+        $ids = array_column($listing, 'id');
+        $this->assertContains($parent->id, $ids);
+        $this->assertContains($variant->id, $ids);
 
         $this->getJson("/api/v1/products/{$parent->id}")
             ->assertOk()
@@ -281,6 +282,36 @@ class CatalogApiTest extends TestCase
             ->assertJsonPath('data.variants.0.id', $variant->id)
             ->assertJsonPath('data.variants.0.variantLabel', '10kg')
             ->assertJsonPath('data.variants.0.price', '580.00');
+    }
+
+    public function test_searching_by_name_finds_a_pack_size_variant_by_itself(): void
+    {
+        $category = Category::factory()->create();
+        $parent = Product::factory()->create([
+            'category_id' => $category->id, 'name' => 'Savlon Disinfectant Liquid 5000ml',
+        ]);
+        Product::factory()->create([
+            'category_id' => $category->id, 'name' => 'Savlon Disinfectant Liquid 500ml',
+            'parent_id' => $parent->id, 'variant_label' => '500ml',
+        ]);
+
+        $listing = $this->getJson('/api/v1/products?search=500ml')->assertOk()->json('data');
+        $this->assertCount(1, $listing);
+        $this->assertSame('Savlon Disinfectant Liquid 500ml', $listing[0]['name']);
+    }
+
+    public function test_show_resolves_the_full_sibling_list_even_when_requested_by_a_variants_own_id(): void
+    {
+        $category = Category::factory()->create();
+        $parent = Product::factory()->create(['category_id' => $category->id]);
+        $variant = Product::factory()->create([
+            'category_id' => $category->id, 'parent_id' => $parent->id, 'variant_label' => '10kg',
+        ]);
+
+        $this->getJson("/api/v1/products/{$variant->id}")
+            ->assertOk()
+            ->assertJsonPath('data.id', $parent->id)
+            ->assertJsonPath('data.variants.0.id', $variant->id);
     }
 
     public function test_a_standalone_product_reports_no_variants_in_the_listing(): void

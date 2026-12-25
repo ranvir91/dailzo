@@ -5,10 +5,10 @@ import 'package:dailzu_mobile/models/product.dart';
 import 'package:dailzu_mobile/widgets/product_tile.dart';
 
 void main() {
-  Product buildProduct({required bool hasVariants, required int variantsCount}) {
+  Product buildProduct() {
     return Product(
       id: '1',
-      name: 'Aata',
+      name: 'Aata 5kg',
       description: '',
       sku: 'AATA-5',
       price: 300,
@@ -17,20 +17,17 @@ void main() {
       reserved: 0,
       category: 'Staples',
       imageUrls: const [],
-      hasVariants: hasVariants,
-      variantsCount: variantsCount,
     );
   }
 
-  testWidgets('shows a "N sizes" badge when the product has multiple pack sizes',
-      (tester) async {
+  testWidgets('shows the product name and price', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: SizedBox(
           width: 180,
           height: 260,
           child: ProductTile(
-            product: buildProduct(hasVariants: true, variantsCount: 3),
+            product: buildProduct(),
             onTap: () {},
             onAddToCart: () {},
           ),
@@ -38,25 +35,56 @@ void main() {
       ),
     ));
 
-    expect(find.text('3 sizes'), findsOneWidget);
+    expect(find.text('Aata 5kg'), findsOneWidget);
+    expect(find.text('₹300'), findsOneWidget);
   });
 
-  testWidgets('hides the badge for a product with no other pack sizes',
+  testWidgets('tapping the Add button calls onAddToCart, not onTap',
       (tester) async {
+    var tileTapped = false;
+    var addedToCart = false;
+
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: SizedBox(
           width: 180,
           height: 260,
           child: ProductTile(
-            product: buildProduct(hasVariants: false, variantsCount: 0),
-            onTap: () {},
+            product: buildProduct(),
+            onTap: () => tileTapped = true,
+            onAddToCart: () => addedToCart = true,
+          ),
+        ),
+      ),
+    ));
+
+    await tester.tap(find.text('Add'));
+    await tester.pump();
+
+    expect(addedToCart, isTrue);
+    expect(tileTapped, isFalse);
+  });
+
+  testWidgets('tapping elsewhere on the tile calls onTap', (tester) async {
+    var tileTapped = false;
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 180,
+          height: 260,
+          child: ProductTile(
+            product: buildProduct(),
+            onTap: () => tileTapped = true,
             onAddToCart: () {},
           ),
         ),
       ),
     ));
 
-    expect(find.textContaining('sizes'), findsNothing);
+    await tester.tap(find.text('Aata 5kg'));
+    await tester.pump();
+
+    expect(tileTapped, isTrue);
   });
 }

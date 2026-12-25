@@ -36,6 +36,8 @@ class StoreSetting extends Model
         // light. Atlas itself is unaffected; this only trims what
         // ProductController::presentProduct() sends to the app.
         'max_product_images' => 4,
+        'notice_enabled' => false,
+        'notice_message' => null,
     ];
 
     protected $fillable = [
@@ -68,6 +70,8 @@ class StoreSetting extends Model
         'pan',
         'fssai_license',
         'cin',
+        'notice_enabled',
+        'notice_message',
     ];
 
     /**
@@ -96,6 +100,7 @@ class StoreSetting extends Model
             'acquisition_enabled' => 'boolean',
             'live_tracking_enabled' => 'boolean',
             'max_product_images' => 'integer',
+            'notice_enabled' => 'boolean',
         ];
     }
 
